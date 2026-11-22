@@ -1,0 +1,53 @@
+# MediaMTX configuration for PersianSecure
+# Handles RTSP/ONVIF ingest and re-publishing to WebRTC (WHEP) / HLS,
+# plus recording camera streams to segmented mp4 files on a shared volume.
+
+logLevel: info
+logDestinations: [stdout]
+
+# ---- Control API (Django's mediactl client talks to this) ----
+api: yes
+apiAddress: :9997
+
+# Allow the Django backend container to reach the control API. MediaMTX's
+# default only permits `api` from localhost; on the internal Docker network
+# the backend is a different host, so we grant the API/read/publish actions
+# to any internal client. (Ports are not published publicly except via nginx.)
+authInternalUsers:
+  - user: any
+    permissions:
+      - action: publish
+      - action: read
+      - action: playback
+      - action: api
+      - action: metrics
+      - action: pprof
+
+# ---- Playback protocols served to the browser ----
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+
+hls: yes
+hlsAddress: :8888
+hlsAlwaysRemux: yes
+hlsVariant: lowLatency
+hlsAllowOrigins: ["*"]
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigins: ["*"]
+webrtcLocalUDPAddress: :8189
+
+# ---- Recording defaults (per-path overrides come from Django via the API) ----
+# Segments are written under /recordings/<camera-path>/ and indexed by Celery.
+record: no
+recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+recordFormat: fmp4
+recordSegmentDuration: 60s
+recordDeleteAfter: 0s
+
+# Paths are added dynamically by Django (apps/mediactl) when a camera is enabled.
+# A single fallback path allows publishing a local test source named "demo".
+paths:
+  all_others:

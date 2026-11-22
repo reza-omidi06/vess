@@ -1,0 +1,147 @@
+{
+  "app": { "name": "PersianSecure", "tagline": "Cloud Video Surveillance" },
+  "nav": {
+    "dashboard": "Dashboard", "liveview": "Live View", "playback": "Playback",
+    "cameras": "Cameras", "events": "Events", "analytics": "Analytics",
+    "access": "Access Control", "maps": "Maps", "federation": "Federation",
+    "evidence": "Evidence", "automation": "Automation", "reports": "Reports",
+    "health": "System Health", "users": "Users", "roles": "Roles",
+    "settings": "Settings", "logout": "Logout"
+  },
+  "navGroups": {
+    "video": "Video Surveillance", "intelligence": "Intelligence & Reports",
+    "access": "Access Control", "system": "System Management"
+  },
+  "threat": { "title": "Threat level", "green": "Normal", "yellow": "Elevated", "red": "Critical" },
+  "banner": { "unacked": "{{count}} unacknowledged alarms", "view": "View alarms" },
+  "automation": {
+    "title": "Automation (Event → Action)", "addRule": "Add rule", "ruleName": "Rule name",
+    "trigger": "Trigger", "action": "Action", "anyEvent": "Any event", "anyCamera": "All cameras",
+    "runs": "Runs", "empty": "No rules defined yet.",
+    "actions": { "webhook": "Call webhook", "unlock_door": "Unlock door", "lock_door": "Lock door", "set_threat": "Set threat level", "send_sms": "Send SMS", "voice_call": "Voice call" },
+    "phone": "Phone number", "message": "Message (optional)",
+    "messageHint": "Leave empty to send the default alarm text."
+  },
+  "reports": {
+    "title": "Reports", "from": "From", "to": "To", "download": "Download CSV",
+    "failed": "Report download failed.",
+    "kinds": { "events": "Events", "access": "Access", "plates": "Plates" },
+    "desc": { "events": "All system events and alarms", "access": "Granted/denied door activity", "plates": "Plate reads and watchlist hits" }
+  },
+  "health": {
+    "title": "System Health", "ok": "OK", "down": "Down", "storage": "Storage",
+    "used": "Used", "free": "Free", "recordings": "Recordings",
+    "services": { "database": "Database", "redis": "Queue & cache (Redis)", "mediamtx": "Media server", "celery": "Background workers" }
+  },
+  "auth": {
+    "login": "Login", "username": "Username", "password": "Password",
+    "signIn": "Sign in", "error": "Invalid username or password.",
+    "welcome": "Welcome to PersianSecure",
+    "sub": "Sign in to your account to continue.",
+    "hero": "A unified command center for video surveillance, access control and intelligent analytics.",
+    "feat1": "Live monitoring & recording", "feat2": "Analytics & ALPR", "feat3": "Access control"
+  },
+  "dashboard": {
+    "title": "Dashboard", "totalCameras": "Total cameras", "online": "Online",
+    "offline": "Offline", "recording": "Recording", "events24h": "Events (24h)",
+    "unacknowledged": "Unacknowledged", "storage": "Storage",
+    "eventsChart": "Events trend (24h)", "cameraStatus": "Camera status",
+    "recentAlarms": "Recent alarms"
+  },
+  "liveview": {
+    "title": "Live View", "layout": "Layout", "selectCamera": "Select camera",
+    "noSignal": "No signal", "snapshot": "Snapshot", "ptz": "PTZ control",
+    "tour": "Camera tour", "wall": "Video wall"
+  },
+  "playback": {
+    "title": "Playback", "camera": "Camera", "date": "Date",
+    "noRecordings": "No recordings for this range.", "export": "Export",
+    "exportRange": "Export selected range", "timeline": "Timeline",
+    "pickSegment": "Select a segment from the timeline to play",
+    "addBookmark": "Bookmark", "bookmarkNote": "Enter bookmark note:"
+  },
+  "cameras": {
+    "title": "Cameras", "add": "Add camera", "edit": "Edit camera", "name": "Name",
+    "location": "Location", "status": "Status", "recording": "Recording",
+    "rtspUrl": "RTSP URL", "host": "Host", "port": "Port", "path": "Path",
+    "username": "Camera username", "password": "Camera password", "onvif": "ONVIF",
+    "onvifDiscover": "Discover ONVIF", "onvifProbe": "Fetch device info",
+    "test": "Test connection", "reachable": "Reachable", "unreachable": "Unreachable",
+    "enabled": "Enabled", "ptzEnabled": "PTZ support", "save": "Save", "cancel": "Cancel",
+    "delete": "Delete", "confirmDelete": "Delete this camera?",
+    "recordMode": "Record mode", "retention": "Retention (days)"
+  },
+  "recordModes": {
+    "off": "Off", "continuous": "Continuous", "motion": "Motion", "scheduled": "Scheduled"
+  },
+  "events": {
+    "title": "Events & Alarms", "type": "Type", "severity": "Severity", "camera": "Camera",
+    "time": "Time", "status": "Status", "acknowledge": "Ack", "clear": "Clear",
+    "acknowledgeAll": "Ack all", "acknowledged": "Acknowledged",
+    "unacknowledged": "Unacknowledged", "live": "Live"
+  },
+  "eventTypes": {
+    "motion": "Motion", "alpr": "License plate", "object": "Object",
+    "fire": "Fire", "smoke": "Smoke", "tripwire": "Line crossing",
+    "offline": "Offline", "tamper": "Tamper", "manual": "Manual"
+  },
+  "severity": { "info": "Info", "warning": "Warning", "critical": "Critical" },
+  "users": {
+    "title": "Users", "add": "Add user", "username": "Username", "email": "Email",
+    "displayName": "Display name", "role": "Role", "active": "Active",
+    "password": "Password", "save": "Save"
+  },
+  "roles": {
+    "title": "Roles & Permissions", "add": "Add role", "name": "Role name",
+    "permissions": "Permissions", "users": "Users"
+  },
+  "analytics": {
+    "title": "Video Analytics & ALPR", "rules": "Rules", "plateReads": "Plate reads",
+    "objects": "Objects", "watchlist": "Watchlist", "addRule": "Add rule",
+    "ruleType": "Analytics type", "interval": "Interval (s)", "runNow": "Run now",
+    "plate": "Plate", "confidence": "Confidence", "country": "Country", "label": "Label",
+    "reason": "Reason",
+    "kind": { "alpr": "License plate", "object": "Object", "motion": "Motion", "fire": "Fire", "smoke": "Smoke", "tripwire": "Tripwire" },
+    "heatmap": "Heatmap", "range": "Range", "days": "days", "samples": "Samples",
+    "low": "Low", "high": "High", "noHeat": "No motion data recorded yet.",
+    "drawLine": "Draw the virtual line on the image", "clearLine": "Clear",
+    "lineHint": "Click twice on the image to set the line endpoints.",
+    "lineSet": "Line set ✓ — crossing raises a critical alarm.",
+    "pickCameraFirst": "Select a camera first.",
+    "demoNote": "Runs in demo mode until a real model is installed."
+  },
+  "access": {
+    "title": "Access Control", "doors": "Doors", "cardholders": "Cardholders",
+    "events": "Access events", "addDoor": "Add door", "unlock": "Unlock", "lock": "Lock",
+    "controllerUrl": "Controller URL", "relay": "Relay", "unlockSeconds": "Unlock seconds",
+    "firstName": "First name", "lastName": "Last name", "employeeId": "Employee ID",
+    "kind": "Type", "kinds": { "employee": "Employee", "visitor": "Visitor", "contractor": "Contractor" },
+    "credentials": "Credentials", "door": "Door", "cardholder": "Cardholder",
+    "decision": "Decision", "reason": "Reason", "granted": "Granted", "denied": "Denied",
+    "state": { "locked": "Locked", "unlocked": "Unlocked", "held": "Held", "offline": "Offline" }
+  },
+  "maps": {
+    "title": "Maps & Floor Plans", "select": "Select map", "upload": "Upload map",
+    "addMarker": "Add marker", "clickToPlace": "Click on the map", "removeMarker": "Remove marker?",
+    "empty": "No maps uploaded yet.", "camera": "Camera", "door": "Door"
+  },
+  "federation": {
+    "title": "Multi-server Federation", "addServer": "Add server", "baseUrl": "Server URL",
+    "cameras": "Cameras", "lastSync": "Last sync", "empty": "No servers added."
+  },
+  "evidence": {
+    "title": "Evidence Management", "addCase": "New case", "caseNumber": "Case number",
+    "caseTitle": "Title", "description": "Description", "items": "Items", "custody": "Chain of custody",
+    "addNote": "Add note", "verify": "Verify integrity", "integrity": "Items intact",
+    "close": "Close case", "selectCase": "Select a case.", "empty": "No cases.",
+    "status": { "open": "Open", "closed": "Closed", "archived": "Archived" },
+    "kind": { "recording": "Recording", "export": "Export", "snapshot": "Snapshot", "note": "Note" }
+  },
+  "status": { "online": "Online", "offline": "Offline", "unknown": "Unknown", "disabled": "Disabled" },
+  "common": {
+    "yes": "Yes", "no": "No", "loading": "Loading...", "save": "Save", "cancel": "Cancel",
+    "delete": "Delete", "edit": "Edit", "actions": "Actions", "search": "Search",
+    "refresh": "Refresh", "close": "Close", "none": "—", "confirm": "Confirm",
+    "connected": "Connected", "disconnected": "Disconnected"
+  }
+}

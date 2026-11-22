@@ -1,0 +1,365 @@
+{
+  "app": {
+    "name": "پرشین‌سکیور",
+    "tagline": "سامانه نظارت تصویری ابری"
+  },
+  "nav": {
+    "dashboard": "داشبورد",
+    "liveview": "نمای زنده",
+    "playback": "بازپخش",
+    "cameras": "دوربین‌ها",
+    "events": "رویدادها",
+    "analytics": "تحلیل تصویر",
+    "access": "کنترل تردد",
+    "maps": "نقشه‌ها",
+    "federation": "فدراسیون",
+    "evidence": "مدارک",
+    "automation": "خودکارسازی",
+    "reports": "گزارش‌ها",
+    "health": "سلامت سامانه",
+    "users": "کاربران",
+    "roles": "نقش‌ها",
+    "settings": "تنظیمات",
+    "logout": "خروج"
+  },
+  "navGroups": {
+    "video": "نظارت تصویری",
+    "intelligence": "هوش و گزارش",
+    "access": "کنترل تردد",
+    "system": "مدیریت سامانه"
+  },
+  "threat": {
+    "title": "سطح تهدید",
+    "green": "عادی",
+    "yellow": "هشدار",
+    "red": "بحرانی"
+  },
+  "banner": {
+    "unacked": "{{count}} هشدار تأییدنشده دارید",
+    "view": "مشاهده هشدارها"
+  },
+  "auth": {
+    "login": "ورود",
+    "username": "نام کاربری",
+    "password": "گذرواژه",
+    "signIn": "ورود به سامانه",
+    "error": "نام کاربری یا گذرواژه نادرست است.",
+    "welcome": "به پرشین‌سکیور خوش آمدید",
+    "sub": "برای ادامه، وارد حساب کاربری خود شوید.",
+    "hero": "مرکز فرماندهی یکپارچه نظارت تصویری، کنترل تردد و تحلیل هوشمند — همه در یک سامانه فارسی.",
+    "feat1": "نظارت زنده و ضبط",
+    "feat2": "تحلیل تصویر و پلاک‌خوان",
+    "feat3": "کنترل تردد"
+  },
+  "dashboard": {
+    "title": "داشبورد",
+    "totalCameras": "کل دوربین‌ها",
+    "online": "آنلاین",
+    "offline": "آفلاین",
+    "recording": "در حال ضبط",
+    "events24h": "رویدادهای ۲۴ ساعت",
+    "unacknowledged": "هشدارهای تأییدنشده",
+    "storage": "فضای ذخیره‌سازی",
+    "eventsChart": "روند رویدادها (۲۴ ساعت)",
+    "cameraStatus": "وضعیت دوربین‌ها",
+    "recentAlarms": "هشدارهای اخیر"
+  },
+  "liveview": {
+    "title": "نمای زنده",
+    "layout": "چیدمان",
+    "selectCamera": "انتخاب دوربین",
+    "noSignal": "بدون سیگنال",
+    "snapshot": "عکس فوری",
+    "ptz": "کنترل PTZ",
+    "tour": "تور دوربین",
+    "wall": "دیوار تصویری"
+  },
+  "playback": {
+    "title": "بازپخش ضبط‌ها",
+    "camera": "دوربین",
+    "date": "تاریخ",
+    "noRecordings": "ضبطی برای این بازه یافت نشد.",
+    "export": "خروجی گرفتن",
+    "exportRange": "خروجی بازه انتخاب‌شده",
+    "timeline": "خط زمانی",
+    "pickSegment": "برای پخش، قطعه‌ای را از خط زمانی انتخاب کنید",
+    "addBookmark": "نشانک",
+    "bookmarkNote": "یادداشت نشانک را وارد کنید:"
+  },
+  "cameras": {
+    "title": "مدیریت دوربین‌ها",
+    "add": "افزودن دوربین",
+    "edit": "ویرایش دوربین",
+    "name": "نام",
+    "location": "محل نصب",
+    "status": "وضعیت",
+    "recording": "ضبط",
+    "rtspUrl": "آدرس RTSP",
+    "host": "میزبان",
+    "port": "پورت",
+    "path": "مسیر",
+    "username": "نام کاربری دوربین",
+    "password": "گذرواژه دوربین",
+    "onvif": "ONVIF",
+    "onvifDiscover": "کشف خودکار ONVIF",
+    "onvifProbe": "دریافت اطلاعات دستگاه",
+    "test": "آزمایش اتصال",
+    "reachable": "اتصال برقرار است",
+    "unreachable": "اتصال ناموفق",
+    "enabled": "فعال",
+    "ptzEnabled": "پشتیبانی از PTZ",
+    "save": "ذخیره",
+    "cancel": "انصراف",
+    "delete": "حذف",
+    "confirmDelete": "آیا از حذف این دوربین مطمئن هستید؟",
+    "recordMode": "حالت ضبط",
+    "retention": "مدت نگهداری (روز)"
+  },
+  "recordModes": {
+    "off": "خاموش",
+    "continuous": "پیوسته",
+    "motion": "مبتنی بر حرکت",
+    "scheduled": "زمان‌بندی‌شده"
+  },
+  "events": {
+    "title": "رویدادها و هشدارها",
+    "type": "نوع",
+    "severity": "شدت",
+    "camera": "دوربین",
+    "time": "زمان",
+    "status": "وضعیت",
+    "acknowledge": "تأیید",
+    "clear": "رفع",
+    "acknowledgeAll": "تأیید همه",
+    "acknowledged": "تأییدشده",
+    "unacknowledged": "تأییدنشده",
+    "live": "زنده"
+  },
+  "eventTypes": {
+    "motion": "حرکت",
+    "alpr": "پلاک خودرو",
+    "object": "تشخیص شیء",
+    "fire": "آتش",
+    "smoke": "دود",
+    "tripwire": "عبور از خط",
+    "offline": "قطع ارتباط",
+    "tamper": "دستکاری",
+    "manual": "دستی"
+  },
+  "severity": {
+    "info": "اطلاع",
+    "warning": "هشدار",
+    "critical": "بحرانی"
+  },
+  "users": {
+    "title": "مدیریت کاربران",
+    "add": "افزودن کاربر",
+    "username": "نام کاربری",
+    "email": "ایمیل",
+    "displayName": "نام نمایشی",
+    "role": "نقش",
+    "active": "فعال",
+    "password": "گذرواژه",
+    "save": "ذخیره"
+  },
+  "roles": {
+    "title": "نقش‌ها و دسترسی‌ها",
+    "add": "افزودن نقش",
+    "name": "نام نقش",
+    "permissions": "دسترسی‌ها",
+    "users": "کاربران"
+  },
+  "analytics": {
+    "title": "تحلیل تصویر و پلاک‌خوان",
+    "rules": "قوانین",
+    "plateReads": "پلاک‌های خوانده‌شده",
+    "objects": "اشیاء تشخیص‌داده‌شده",
+    "watchlist": "فهرست تحت نظر",
+    "addRule": "افزودن قانون",
+    "ruleType": "نوع تحلیل",
+    "interval": "بازه (ثانیه)",
+    "runNow": "اجرای فوری",
+    "plate": "پلاک",
+    "confidence": "اطمینان",
+    "country": "کشور",
+    "label": "برچسب",
+    "reason": "دلیل",
+    "kind": {
+      "alpr": "پلاک‌خوان",
+      "object": "تشخیص شیء",
+      "motion": "حرکت",
+      "fire": "تشخیص آتش",
+      "smoke": "تشخیص دود",
+      "tripwire": "عبور از خط"
+    },
+    "heatmap": "نقشه حرارتی",
+    "range": "بازه زمانی",
+    "days": "روز",
+    "samples": "نمونه‌ها",
+    "low": "کم",
+    "high": "زیاد",
+    "noHeat": "هنوز داده حرکتی ثبت نشده است.",
+    "drawLine": "خط مجازی را روی تصویر رسم کنید",
+    "clearLine": "پاک کردن",
+    "lineHint": "با دو کلیک روی تصویر، دو سر خط را مشخص کنید.",
+    "lineSet": "خط تعریف شد ✓ — عبور از این خط هشدار بحرانی می‌دهد.",
+    "pickCameraFirst": "ابتدا دوربین را انتخاب کنید.",
+    "demoNote": "تا نصب مدل واقعی، این قانون در حالت نمایشی (demo) اجرا می‌شود."
+  },
+  "access": {
+    "title": "کنترل تردد",
+    "doors": "درها",
+    "cardholders": "دارندگان کارت",
+    "events": "رویدادهای تردد",
+    "addDoor": "افزودن در",
+    "unlock": "بازکردن",
+    "lock": "قفل‌کردن",
+    "controllerUrl": "آدرس کنترلر",
+    "relay": "رله",
+    "unlockSeconds": "مدت بازبودن (ثانیه)",
+    "firstName": "نام",
+    "lastName": "نام خانوادگی",
+    "employeeId": "کد پرسنلی",
+    "kind": "نوع",
+    "kinds": {
+      "employee": "کارمند",
+      "visitor": "مهمان",
+      "contractor": "پیمانکار"
+    },
+    "credentials": "اعتبارنامه‌ها",
+    "door": "در",
+    "cardholder": "دارنده کارت",
+    "decision": "تصمیم",
+    "reason": "دلیل",
+    "granted": "مجاز",
+    "denied": "غیرمجاز",
+    "state": {
+      "locked": "قفل",
+      "unlocked": "باز",
+      "held": "نگه‌داشته",
+      "offline": "آفلاین"
+    }
+  },
+  "maps": {
+    "title": "نقشه‌ها و پلان‌ها",
+    "select": "انتخاب نقشه",
+    "upload": "بارگذاری نقشه",
+    "addMarker": "افزودن نشانگر",
+    "clickToPlace": "روی نقشه کلیک کنید",
+    "removeMarker": "این نشانگر حذف شود؟",
+    "empty": "هنوز نقشه‌ای بارگذاری نشده است.",
+    "camera": "دوربین",
+    "door": "در"
+  },
+  "federation": {
+    "title": "فدراسیون چندسروری",
+    "addServer": "افزودن سرور",
+    "baseUrl": "آدرس سرور",
+    "cameras": "دوربین‌ها",
+    "lastSync": "آخرین همگام‌سازی",
+    "empty": "سروری اضافه نشده است."
+  },
+  "evidence": {
+    "title": "مدیریت مدارک",
+    "addCase": "پرونده جدید",
+    "caseNumber": "شماره پرونده",
+    "caseTitle": "عنوان",
+    "description": "توضیحات",
+    "items": "اقلام",
+    "custody": "زنجیره حفاظت",
+    "addNote": "افزودن یادداشت",
+    "verify": "بررسی صحت",
+    "integrity": "صحت اقلام",
+    "close": "بستن پرونده",
+    "selectCase": "یک پرونده را انتخاب کنید.",
+    "empty": "پرونده‌ای وجود ندارد.",
+    "status": {
+      "open": "باز",
+      "closed": "بسته",
+      "archived": "بایگانی"
+    },
+    "kind": {
+      "recording": "ضبط",
+      "export": "خروجی",
+      "snapshot": "تصویر",
+      "note": "یادداشت"
+    }
+  },
+  "automation": {
+    "title": "خودکارسازی (رویداد → عملیات)",
+    "addRule": "افزودن قانون",
+    "ruleName": "نام قانون",
+    "trigger": "شرط راه‌اندازی",
+    "action": "عملیات",
+    "anyEvent": "هر رویدادی",
+    "anyCamera": "همه دوربین‌ها",
+    "runs": "دفعات اجرا",
+    "empty": "هنوز قانونی تعریف نشده است.",
+    "actions": {
+      "webhook": "فراخوانی وب‌هوک",
+      "unlock_door": "بازکردن در",
+      "lock_door": "قفل‌کردن در",
+      "set_threat": "تغییر سطح تهدید",
+      "send_sms": "ارسال پیامک",
+      "voice_call": "تماس صوتی"
+    },
+    "phone": "شماره تلفن",
+    "message": "متن پیام (اختیاری)",
+    "messageHint": "خالی بگذارید تا متن پیش‌فرض هشدار ارسال شود."
+  },
+  "reports": {
+    "title": "گزارش‌گیری",
+    "from": "از تاریخ",
+    "to": "تا تاریخ",
+    "download": "دانلود CSV",
+    "failed": "دانلود گزارش ناموفق بود.",
+    "kinds": {
+      "events": "رویدادها",
+      "access": "تردد",
+      "plates": "پلاک‌ها"
+    },
+    "desc": {
+      "events": "همه رویدادها و هشدارهای سامانه",
+      "access": "ترددهای مجاز و غیرمجاز درها",
+      "plates": "پلاک‌های خوانده‌شده و موارد تحت نظر"
+    }
+  },
+  "health": {
+    "title": "پایش سلامت سامانه",
+    "ok": "سالم",
+    "down": "قطع",
+    "storage": "فضای ذخیره‌سازی",
+    "used": "استفاده‌شده",
+    "free": "آزاد",
+    "recordings": "ضبط‌ها",
+    "services": {
+      "database": "پایگاه داده",
+      "redis": "صف و کش (Redis)",
+      "mediamtx": "سرور رسانه",
+      "celery": "پردازش پس‌زمینه"
+    }
+  },
+  "status": {
+    "online": "آنلاین",
+    "offline": "آفلاین",
+    "unknown": "نامشخص",
+    "disabled": "غیرفعال"
+  },
+  "common": {
+    "yes": "بله",
+    "no": "خیر",
+    "loading": "در حال بارگذاری...",
+    "save": "ذخیره",
+    "cancel": "انصراف",
+    "delete": "حذف",
+    "edit": "ویرایش",
+    "actions": "عملیات",
+    "search": "جستجو",
+    "refresh": "بازخوانی",
+    "close": "بستن",
+    "none": "—",
+    "confirm": "تأیید",
+    "connected": "متصل",
+    "disconnected": "قطع"
+  }
+}

@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+# Django
+*.log
+db.sqlite3
+/backend/staticfiles/
+/backend/media/
+# Env / secrets
+.env
+# Node / frontend
+node_modules/
+frontend/dist/
+# Recordings & runtime data
+/data/
+/recordings/
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local Windows dependencies and build state
+/.runtime/
+*.tsbuildinfo
+celerybeat-schedule*
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
