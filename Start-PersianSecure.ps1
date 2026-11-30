@@ -50,6 +50,7 @@ try {
     if ($LASTEXITCODE) { throw 'Database migrations failed.' }
     & $python backend/manage.py seed_demo
     if ($LASTEXITCODE) { throw 'Database initialization failed.' }
+    & $python backend/manage.py shell -c "from apps.cameras.tasks import resync_all_paths; resync_all_paths()"
     $backend = Join-Path $PSScriptRoot 'backend'
     $children += Start-ServiceProcess backend $python '-m uvicorn config.asgi:application --host 127.0.0.1 --port 8000' $backend
     $children += Start-ServiceProcess worker $python '-m celery -A config worker --pool solo -l info' $backend
