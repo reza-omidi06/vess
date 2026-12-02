@@ -9,6 +9,7 @@ interface Props {
   playback: PlaybackUrls;
   muted?: boolean;
   label?: string;
+  onPlaybackChange?: (playing: boolean) => void;
 }
 
 type State = "connecting" | "playing" | "error";
@@ -17,76 +18,124 @@ type State = "connecting" | "playing" | "error";
  * Live player: tries MediaMTX WebRTC (WHEP) for low latency, falls back to
  * HLS (hls.js / native) if the WebRTC negotiation fails.
  */
-export default function VideoPlayer({ playback, muted = true, label }: Props) {
+export default function VideoPlayer({ playback, muted = true, label, onPlaybackChange }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<State>("connecting");
 
   useEffect(() => {
+    onPlaybackChange?.(state === "playing");
+  }, [state, onPlaybackChange]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
     let pc: RTCPeerConnection | null = null;
     let hls: Hls | null = null;
     let cancelled = false;
+    let usingHls = false;
+    let retryTimer: number | undefined;
+    let fallbackTimer: number | undefined;
+    let request: AbortController | undefined;
+
+    const reconnect = () => {
+      if (cancelled || retryTimer !== undefined) return;
+      clearTimeout(fallbackTimer);
+      setState("error");
+      retryTimer = window.setTimeout(() => {
+        retryTimer = undefined;
+        usingHls = false;
+        hls?.destroy();
+        hls = null;
+        video.removeAttribute("src");
+        startWebRtc();
+      }, 8000);
+    };
 
     const startHls = () => {
-      const video = videoRef.current;
-      if (!video) return;
+      if (cancelled || usingHls) return;
+      usingHls = true;
+      clearTimeout(fallbackTimer);
+      request?.abort();
+      pc?.close();
+      pc = null;
+      video.srcObject = null;
+      setState("connecting");
+      fallbackTimer = window.setTimeout(reconnect, 18000);
       if (Hls.isSupported()) {
         hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2 });
         hls.loadSource(playback.hls);
         hls.attachMedia(video);
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           video.play().catch(() => {});
-          if (!cancelled) setState("playing");
         });
         hls.on(Hls.Events.ERROR, (_e, data) => {
-          if (data.fatal && !cancelled) setState("error");
+          if (data.fatal) reconnect();
         });
       } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
         video.src = playback.hls;
         video.play().catch(() => {});
-        setState("playing");
       } else {
-        setState("error");
+        reconnect();
       }
     };
 
     const startWebRtc = async () => {
+      setState("connecting");
+      const controller = new AbortController();
+      request = controller;
+      fallbackTimer = window.setTimeout(startHls, 12000);
       try {
         pc = new RTCPeerConnection();
-        pc.addTransceiver("video", { direction: "recvonly" });
-        pc.addTransceiver("audio", { direction: "recvonly" });
-        pc.ontrack = (ev) => {
-          const video = videoRef.current;
-          if (video && ev.streams[0]) {
+        const peer = pc;
+        peer.addTransceiver("video", { direction: "recvonly" });
+        peer.addTransceiver("audio", { direction: "recvonly" });
+        peer.onconnectionstatechange = () => {
+          if (peer.connectionState === "failed") startHls();
+        };
+        peer.ontrack = (ev) => {
+          if (!cancelled && pc === peer && ev.track.kind === "video") {
             video.srcObject = ev.streams[0];
             video.play().catch(() => {});
-            if (!cancelled) setState("playing");
           }
         };
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
+        const offer = await peer.createOffer();
+        await peer.setLocalDescription(offer);
         const res = await fetch(playback.webrtc, {
           method: "POST",
           headers: { "Content-Type": "application/sdp" },
           body: offer.sdp,
+          signal: controller.signal,
         });
         if (!res.ok) throw new Error("whep failed");
         const answer = await res.text();
-        await pc.setRemoteDescription({ type: "answer", sdp: answer });
+        if (!cancelled && pc === peer) await peer.setRemoteDescription({ type: "answer", sdp: answer });
       } catch {
-        // Fall back to HLS.
-        if (pc) pc.close();
-        pc = null;
-        if (!cancelled) startHls();
+        if (!controller.signal.aborted) startHls();
       }
     };
 
-    setState("connecting");
+    const onPlaying = () => {
+      clearTimeout(fallbackTimer);
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
+      setState("playing");
+    };
+    const onError = () => usingHls ? reconnect() : startHls();
+    video.addEventListener("playing", onPlaying);
+    video.addEventListener("error", onError);
     startWebRtc();
 
     return () => {
       cancelled = true;
-      if (pc) pc.close();
-      if (hls) hls.destroy();
+      request?.abort();
+      clearTimeout(fallbackTimer);
+      clearTimeout(retryTimer);
+      pc?.close();
+      hls?.destroy();
+      video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("error", onError);
+      video.srcObject = null;
+      video.removeAttribute("src");
     };
   }, [playback.webrtc, playback.hls]);
 
@@ -158,9 +207,9 @@ export default function VideoPlayer({ playback, muted = true, label }: Props) {
                 px: 0.9,
                 py: 0.2,
                 borderRadius: 1,
-                bgcolor: "rgba(255,90,95,0.18)",
-                border: "1px solid rgba(255,90,95,0.6)",
-                color: "#ff8a8d",
+                bgcolor: "rgba(45,180,110,0.22)",
+                border: "1px solid rgba(45,180,110,0.55)",
+                color: "#8be0b2",
                 fontSize: 10.5,
                 letterSpacing: "0.1em",
               }}
@@ -170,7 +219,7 @@ export default function VideoPlayer({ playback, muted = true, label }: Props) {
                   width: 7,
                   height: 7,
                   borderRadius: "50%",
-                  bgcolor: "#ff5a5f",
+                  bgcolor: "#59d798",
                   animation: "psPulse 1.6s infinite",
                 }}
               />

@@ -38,11 +38,14 @@ export interface Camera {
   onvif_enabled: boolean;
   manufacturer: string;
   model: string;
+  device_protocol: string;
+  nvr_channel: number | null;
   status: "online" | "offline" | "unknown" | "disabled";
   last_seen: string | null;
   ptz_enabled: boolean;
   thumbnail: string | null;
   is_recording: boolean;
+  recording_active: boolean;
   stream_profiles: StreamProfile[];
   ptz_presets: { id: number; name: string; token: string }[];
   playback: PlaybackUrls;
@@ -115,7 +118,7 @@ export interface AnalyticsRule {
   id: number;
   camera: number;
   camera_name?: string;
-  kind: "motion" | "object" | "alpr";
+  kind: "motion" | "object" | "alpr" | "fire" | "smoke" | "tripwire";
   enabled: boolean;
   config: Record<string, unknown>;
   interval_seconds: number;

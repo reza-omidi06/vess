@@ -6,6 +6,14 @@ from .models import ExportJob, Recording, RecordingSchedule
 class RecordingScheduleSerializer(serializers.ModelSerializer):
     camera_name = serializers.CharField(source="camera.name", read_only=True)
 
+    def validate_camera(self, camera):
+        request = self.context.get("request")
+        if request and not request.user.is_superuser and camera.organization_id != request.user.organization_id:
+            raise serializers.ValidationError("دوربین خارج از سازمان شماست.")
+        if self.instance and camera.pk != self.instance.camera_id:
+            raise serializers.ValidationError("دوربین زمان‌بندی قابل تغییر نیست.")
+        return camera
+
     class Meta:
         model = RecordingSchedule
         fields = [

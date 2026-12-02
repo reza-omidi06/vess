@@ -82,6 +82,7 @@ services:
   # Synthetic camera: publishes a looping test stream with hard scene cuts to
   # MediaMTX so live view, recording and motion detection work with no hardware.
   test-video:
+    profiles: [demo]
     build: ./backend
     entrypoint: ["/bin/sh", "/app/scripts/publish_test_video.sh"]
     restart: unless-stopped

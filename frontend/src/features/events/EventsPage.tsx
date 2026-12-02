@@ -16,6 +16,7 @@ import DoneIcon from "@mui/icons-material/Done";
 import DoneAllIcon from "@mui/icons-material/DoneAll";
 import ClearIcon from "@mui/icons-material/Clear";
 import CircleIcon from "@mui/icons-material/Circle";
+import AddIcon from "@mui/icons-material/Add";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -29,10 +30,12 @@ import { hasPerm } from "../auth/authSlice";
 import type { VmsEvent } from "../../api/types";
 import { formatDateTime } from "../../utils/format";
 import SeverityChip from "./SeverityChip";
+import DefineEventDialog from "./DefineEventDialog";
 
 export default function EventsPage() {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<"all" | "unack">("all");
+  const [defineOpen, setDefineOpen] = useState(false);
   const { data: events, isLoading } = useEventsQuery(
     filter === "unack" ? { acknowledged: false } : undefined
   );
@@ -41,6 +44,7 @@ export default function EventsPage() {
   const [ackAll] = useAcknowledgeAllMutation();
   const user = useAppSelector((s) => s.auth.user);
   const canAck = hasPerm(user, "event.ack");
+  const canDefine = hasPerm(user, "analytics.manage");
 
   const columns: GridColDef<VmsEvent>[] = [
     {
@@ -70,6 +74,12 @@ export default function EventsPage() {
       valueFormatter: (v: string) => t(`eventTypes.${v}` as any),
     },
     { field: "camera_name", headerName: t("events.camera"), flex: 1, minWidth: 130 },
+    {
+      field: "rule_name",
+      headerName: t("events.motionRule"),
+      minWidth: 130,
+      valueGetter: (_, event) => event.details.rule_name || "",
+    },
     {
       field: "ts",
       headerName: t("events.time"),
@@ -131,9 +141,14 @@ export default function EventsPage() {
 
   return (
     <Box>
-      <Stack direction="row" alignItems="center" sx={{ mb: 2 }} spacing={2}>
+      <Stack direction="row" alignItems="center" sx={{ mb: 2 }} spacing={1.5} flexWrap="wrap" useFlexGap>
         <Typography variant="h4">{t("events.title")}</Typography>
         <Chip color="error" size="small" icon={<CircleIcon sx={{ fontSize: 10 }} />} label={t("events.live")} />
+        {canDefine && (
+          <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setDefineOpen(true)}>
+            {t("events.define")}
+          </Button>
+        )}
         <Box sx={{ flexGrow: 1 }} />
         <ToggleButtonGroup
           size="small"
@@ -167,6 +182,7 @@ export default function EventsPage() {
           sx={{ border: 0, "& .MuiDataGrid-cell": { borderColor: "#2b3a4f" } }}
         />
       </Card>
+      {defineOpen && <DefineEventDialog onClose={() => setDefineOpen(false)} />}
     </Box>
   );
 }

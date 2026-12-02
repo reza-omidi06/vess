@@ -10,7 +10,7 @@ Docs: MediaMTX exposes /v3/config/paths/{add,patch,delete}/<name> and
 /v3/paths/get/<name> for runtime status.
 """
 import logging
-import re
+from urllib.parse import quote
 
 import requests
 from django.conf import settings
@@ -39,11 +39,11 @@ def build_source_url(camera):
         return camera.rtsp_url
     auth = ""
     if camera.username:
-        auth = f"{camera.username}:{camera.password}@"
+        auth = f"{quote(camera.username, safe='')}:{quote(camera.password, safe='')}@"
     return f"rtsp://{auth}{camera.host}:{camera.port}{camera.path}"
 
 
-def sync_camera_path(camera, record=False, segment_seconds=60):
+def sync_camera_path(camera, record=False, segment_seconds=60, *, create_only=False):
     """
     Create or update the MediaMTX path for a camera. Returns True on success.
     Never raises — logs and returns False so a media-server outage doesn't
@@ -56,10 +56,10 @@ def sync_camera_path(camera, record=False, segment_seconds=60):
         # (MediaMTX's recorder is not a "reader" that triggers on-demand);
         # without recording, pull on demand to save camera bandwidth.
         "sourceOnDemand": not record,
-        "rtspTransport": camera.stream_profiles.filter(kind="main")
-        .values_list("rtsp_transport", flat=True)
-        .first()
-        or "tcp",
+        "rtspTransport": next(
+            (profile.rtsp_transport for profile in camera.stream_profiles.all() if profile.kind == "main"),
+            "tcp",
+        ) or "tcp",
     }
     if record:
         payload.update(
@@ -77,9 +77,14 @@ def sync_camera_path(camera, record=False, segment_seconds=60):
         payload["record"] = False
 
     if not camera.enabled:
-        return remove_camera_path(camera)
+        return False if create_only else remove_camera_path(camera)
 
     try:
+        if create_only:
+            # Health recovery must not overwrite a path created by a concurrent write.
+            response = requests.post(_api(f"/v3/config/paths/add/{name}"), json=payload, timeout=TIMEOUT)
+            response.raise_for_status()
+            return True
         # Try patch first (path may already exist), fall back to add.
         r = requests.patch(_api(f"/v3/config/paths/patch/{name}"), json=payload, timeout=TIMEOUT)
         if r.status_code == 404:
@@ -102,13 +107,15 @@ def remove_camera_path(camera):
 
 
 def get_path_status(camera):
-    """Return MediaMTX runtime info for a camera path, or None."""
+    """Return runtime info, an empty dict for a missing path, or None when unavailable."""
     name = path_name_for(camera)
     try:
         r = requests.get(_api(f"/v3/paths/get/{name}"), timeout=TIMEOUT)
         if r.status_code == 200:
             return r.json()
-    except requests.RequestException:
+        if r.status_code == 404:
+            return {}
+    except (requests.RequestException, ValueError):
         pass
     return None
 
@@ -129,6 +136,3 @@ def playback_urls(camera):
         "hls": f"{settings.MEDIAMTX['HLS_URL'].rstrip('/')}/{name}/index.m3u8",
         "rtsp": f"rtsp://{settings.MEDIAMTX['RTSP_HOST']}:{settings.MEDIAMTX['RTSP_PORT']}/{name}",
     }
-
-
-_SAFE = re.compile(r"[^a-zA-Z0-9_]")

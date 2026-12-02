@@ -56,7 +56,7 @@ def report(request, kind):
     if kind == "events":
         from apps.events.models import Event
 
-        qs = _filters(request, Event.objects.filter(**org_filter).select_related("camera"))
+        qs = _filters(request, Event.objects.operational().filter(**org_filter).select_related("camera"))
         rows = (
             (e.ts.isoformat(), e.type, e.severity, e.camera.name if e.camera else "",
              "بله" if e.acknowledged else "خیر", "بله" if e.cleared else "خیر")

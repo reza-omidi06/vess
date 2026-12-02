@@ -144,7 +144,12 @@ def _connect(host, port, username, password):
         logger.info("onvif-zeep unavailable: %s", exc)
         return None
     try:
-        return ONVIFCamera(host, int(port or 80), username, password)
+        from zeep.transports import Transport
+
+        return ONVIFCamera(
+            host, int(port or 80), username, password,
+            transport=Transport(timeout=3, operation_timeout=3),
+        )
     except Exception as exc:
         logger.warning("ONVIF connect failed (%s:%s): %s", host, port, exc)
         return None

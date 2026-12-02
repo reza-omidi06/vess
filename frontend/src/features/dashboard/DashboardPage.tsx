@@ -42,7 +42,7 @@ export default function DashboardPage() {
   const { t } = useTranslation();
   const { data: summary } = useDashboardSummaryQuery();
   const { data: series } = useEventsTimeseriesQuery();
-  const { data: cameras } = useCamerasQuery();
+  const { data: cameras } = useCamerasQuery(undefined, { pollingInterval: 10000 });
   const { data: events } = useEventsQuery();
 
   const chartData =

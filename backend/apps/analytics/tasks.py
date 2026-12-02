@@ -13,13 +13,17 @@ All detection kinds run from `run_enabled_rules` (celery beat, every 20s):
 Every motion/tripwire diff also feeds the per-camera MotionHeatmap grid.
 """
 import glob
+import io
 import logging
 import os
 import subprocess
 import tempfile
 
 from celery import shared_task
+from django.conf import settings
+from django.core.cache import cache
 from django.core.files.base import ContentFile
+from django.db.models import Q
 
 from apps.mediactl import client as media_client
 from apps.mediactl import ffmpeg
@@ -32,29 +36,37 @@ logger = logging.getLogger(__name__)
 @shared_task
 def run_enabled_rules():
     """Dispatch each enabled analytics rule to its worker."""
+    dispatched = 0
+    for rule in _active_rules():
+        if cache.add(f"analytics:interval:{rule.pk}", True, max(5, rule.interval_seconds)):
+            dispatched += dispatch_rule(rule)
+    return dispatched
+
+
+def _active_rules():
+    from apps.cameras.models import Camera
     from .models import AnalyticsRule
 
-    dispatched = 0
-    for rule in AnalyticsRule.objects.filter(enabled=True, camera__enabled=True).select_related(
-        "camera"
-    ):
-        if rule.kind == "motion":
-            motion_worker.delay(
-                rule.camera_id,
-                sensitivity=float((rule.config or {}).get("sensitivity", 3.0)),
-            )
-        elif rule.kind == "tripwire":
-            tripwire_worker.delay(rule.id)
-        elif rule.kind == "fire":
-            fire_worker.delay(rule.id)
-        elif rule.kind == "smoke":
-            smoke_worker.delay(rule.id)
-        elif rule.kind == "alpr":
-            alpr_worker.delay(rule.id)
-        elif rule.kind == "object":
-            object_worker.delay(rule.id)
-        dispatched += 1
-    return dispatched
+    rules = AnalyticsRule.objects.filter(
+        enabled=True, camera__in=Camera.objects.operational().filter(enabled=True),
+    ).select_related("camera")
+    if not settings.VMS_DEMO_MODE:
+        rules = rules.filter(Q(config__demo__isnull=True) | Q(config__demo=False))
+    return rules
+
+
+def dispatch_rule(rule):
+    worker = {
+        "tripwire": tripwire_worker, "fire": fire_worker, "smoke": smoke_worker,
+        "alpr": alpr_worker, "object": object_worker,
+    }.get(rule.kind)
+    if rule.kind == "motion":
+        motion_worker.delay(rule.camera_id, rule_id=rule.pk)
+    elif worker:
+        worker.delay(rule.pk)
+    else:
+        return False
+    return True
 
 
 def _frame_diff(camera, gap_seconds=1.2):
@@ -62,7 +74,7 @@ def _frame_diff(camera, gap_seconds=1.2):
     Grab two frames `gap_seconds` apart; return (diff_L_image, first_frame_jpeg)
     or (None, None). The diff is shared by motion, tripwire and the heatmap.
     """
-    url = media_client.build_source_url(camera)
+    url = media_client.playback_urls(camera)["rtsp"]
     tmpdir = tempfile.mkdtemp(prefix="diff_")
     pattern = os.path.join(tmpdir, "f%d.jpg")
     cmd = [
@@ -85,8 +97,8 @@ def _frame_diff(camera, gap_seconds=1.2):
         a = Image.open(frames[0]).convert("L")
         b = Image.open(frames[1]).convert("L")
         return ImageChops.difference(a, b), first_bytes
-    except (subprocess.SubprocessError, OSError) as exc:
-        logger.debug("frame diff failed for cam %s: %s", camera.id, exc)
+    except (subprocess.SubprocessError, OSError):
+        logger.debug("frame diff failed for cam %s", camera.id)
         return None, None
     finally:
         for f in glob.glob(os.path.join(tmpdir, "*")):
@@ -117,41 +129,84 @@ def _raise_event(camera, etype, severity, details, snapshot_bytes=None):
     return ev
 
 
-@shared_task
-def motion_worker(camera_id, gap_seconds=1.2, sensitivity=3.0):
-    """True frame-difference motion detection + heatmap accumulation."""
+def _motion_score(diff, config, sensitivity):
     from PIL import ImageStat
 
-    from apps.cameras.models import Camera
+    region = config.get("region")
+    if not region:
+        score = ImageStat.Stat(diff).mean[0]
+        return score > float(config.get("sensitivity", sensitivity)), score
 
-    camera = Camera.objects.filter(id=camera_id, enabled=True).first()
-    if not camera:
+    left, top, right, bottom = region
+    width, height = diff.size
+    area = diff.crop((round(left * width), round(top * height),
+                      round(right * width), round(bottom * height)))
+    pixels = area.width * area.height
+    if not pixels:
+        return False, 0
+    changed = sum(area.histogram()[config.get("pixel_threshold", 25):])
+    percent = 100 * changed / pixels
+    return percent >= config.get("min_changed_percent", 5), percent
+
+
+def _include_previous_frame(rule, diff, frame):
+    """Detect displacement that occurred between scheduled samples."""
+    from PIL import Image, ImageChops
+
+    if not frame:
+        return diff
+    key = f"analytics:motion:frame:{rule.pk}"
+    previous = cache.get(key)
+    cache.set(key, frame, timeout=max(30, 3 * rule.interval_seconds))
+    if not previous:
+        return diff
+    with Image.open(io.BytesIO(previous)) as before, Image.open(io.BytesIO(frame)) as after:
+        if before.size != after.size or after.size != diff.size:
+            return diff
+        displacement = ImageChops.difference(before.convert("L"), after.convert("L"))
+    return ImageChops.lighter(diff, displacement)
+
+
+@shared_task
+def motion_worker(camera_id, gap_seconds=1.2, sensitivity=3.0, rule_id=None):
+    """Create alarms only for enabled motion rules matching the selected area."""
+    rules = _active_rules().filter(camera_id=camera_id, kind="motion")
+    if rule_id is not None:
+        rules = rules.filter(pk=rule_id)
+    rules = list(rules)
+    if not rules:
         return False
-    diff, _first = _frame_diff(camera, gap_seconds)
+    camera = rules[0].camera
+    diff, first = _frame_diff(camera, gap_seconds)
     if diff is None:
         return False
 
     heatmap.accumulate(camera, diff)
-    score = ImageStat.Stat(diff).mean[0]
-    detected = score > sensitivity
-    if detected:
-        _raise_event(
-            camera, "motion", "info",
-            {"message": "حرکت تشخیص داده شد.", "score": round(score, 2)},
-        )
-    return detected
+    emitted = False
+    for rule in rules:
+        config = rule.config or {}
+        region_diff = _include_previous_frame(rule, diff, first) if config.get("region") else diff
+        detected, score = _motion_score(region_diff, config, sensitivity)
+        if detected and cache.add(
+            f"analytics:motion:alarm:{rule.id}", True, config.get("cooldown_seconds", 60),
+        ):
+            if _active_rules().filter(pk=rule.pk, config=config).exists():
+                _raise_event(
+                    camera, "motion", config.get("severity", "info"),
+                    {"message": "حرکت تشخیص داده شد.", "rule_id": rule.pk,
+                     "rule_name": config.get("name", ""), "score": round(score, 2),
+                     "region": config.get("region")},
+                )
+                emitted = True
+            else:
+                cache.delete(f"analytics:motion:alarm:{rule.id}")
+    return emitted
 
 
 @shared_task
 def tripwire_worker(rule_id):
     """Virtual line-crossing: motion localized in a corridor around the line."""
-    from .models import AnalyticsRule
-
-    rule = (
-        AnalyticsRule.objects.filter(id=rule_id, enabled=True)
-        .select_related("camera")
-        .first()
-    )
+    rule = _active_rules().filter(pk=rule_id, kind="tripwire").first()
     if not rule:
         return False
     config = rule.config or {}
@@ -179,17 +234,11 @@ def tripwire_worker(rule_id):
 
 @shared_task
 def fire_worker(rule_id):
-    from .models import AnalyticsRule
-
-    rule = (
-        AnalyticsRule.objects.filter(id=rule_id, enabled=True)
-        .select_related("camera")
-        .first()
-    )
+    rule = _active_rules().filter(pk=rule_id, kind="fire").first()
     if not rule:
         return False
     camera = rule.camera
-    image = ffmpeg.grab_snapshot(media_client.build_source_url(camera))
+    image = ffmpeg.grab_snapshot(media_client.playback_urls(camera)["rtsp"])
     if not image:
         return False
     result = detectors.detect_fire(image, rule.config)
@@ -205,17 +254,11 @@ def fire_worker(rule_id):
 
 @shared_task
 def smoke_worker(rule_id):
-    from .models import AnalyticsRule
-
-    rule = (
-        AnalyticsRule.objects.filter(id=rule_id, enabled=True)
-        .select_related("camera")
-        .first()
-    )
+    rule = _active_rules().filter(pk=rule_id, kind="smoke").first()
     if not rule:
         return False
     camera = rule.camera
-    image = ffmpeg.grab_snapshot(media_client.build_source_url(camera))
+    image = ffmpeg.grab_snapshot(media_client.playback_urls(camera)["rtsp"])
     if not image:
         return False
     result = detectors.detect_smoke(image, rule.config)
@@ -234,13 +277,13 @@ def alpr_worker(rule_id):
     from apps.events.models import Event
     from apps.events.utils import broadcast_event
 
-    from .models import AnalyticsRule, PlateRead, PlateWatchlist
+    from .models import PlateRead, PlateWatchlist
 
-    rule = AnalyticsRule.objects.filter(id=rule_id, enabled=True).select_related("camera").first()
+    rule = _active_rules().filter(pk=rule_id, kind="alpr").first()
     if not rule:
         return 0
     camera = rule.camera
-    image = ffmpeg.grab_snapshot(media_client.build_source_url(camera))
+    image = ffmpeg.grab_snapshot(media_client.playback_urls(camera)["rtsp"])
     if not image:
         return 0
 
@@ -273,13 +316,13 @@ def object_worker(rule_id):
     from apps.events.models import Event
     from apps.events.utils import broadcast_event
 
-    from .models import AnalyticsRule, ObjectDetection
+    from .models import ObjectDetection
 
-    rule = AnalyticsRule.objects.filter(id=rule_id, enabled=True).select_related("camera").first()
+    rule = _active_rules().filter(pk=rule_id, kind="object").first()
     if not rule:
         return 0
     camera = rule.camera
-    image = ffmpeg.grab_snapshot(media_client.build_source_url(camera))
+    image = ffmpeg.grab_snapshot(media_client.playback_urls(camera)["rtsp"])
     if not image:
         return 0
 

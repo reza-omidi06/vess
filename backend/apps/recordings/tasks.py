@@ -42,7 +42,7 @@ def index_recordings():
             cam_id = int(entry.name.split("_", 1)[1])
         except ValueError:
             continue
-        camera = Camera.objects.filter(id=cam_id).first()
+        camera = Camera.objects.operational().filter(id=cam_id).first()
         if not camera:
             continue
         for f in os.scandir(entry.path):
@@ -55,10 +55,13 @@ def index_recordings():
                 continue
             size = f.stat().st_size
             duration = _probe_duration(f.path)
+            if not duration:
+                # A partially written or unreadable file can be retried on the next scan.
+                continue
             Recording.objects.create(
                 camera=camera,
                 start=start,
-                end=start + timedelta(seconds=duration) if duration else None,
+                end=start + timedelta(seconds=duration),
                 file_path=f.path,
                 size=size,
                 duration=duration,
@@ -73,10 +76,11 @@ def index_recordings():
 @shared_task
 def apply_retention():
     """Delete Recording rows + files older than each camera's retention window."""
+    from apps.cameras.models import Camera
     from .models import Recording, RecordingSchedule
 
     removed = 0
-    for sched in RecordingSchedule.objects.select_related("camera"):
+    for sched in RecordingSchedule.objects.filter(camera__in=Camera.objects.operational()):
         cutoff = timezone.now() - timedelta(days=sched.retention_days)
         old = Recording.objects.filter(camera=sched.camera, start__lt=cutoff)
         for rec in old:
@@ -148,5 +152,18 @@ def _probe_duration(path):
             capture_output=True, text=True, timeout=20,
         )
         return float(out.stdout.strip() or 0)
-    except (subprocess.SubprocessError, ValueError):
+    except FileNotFoundError:
+        # Windows startup may have only ffmpeg available. Stream-copy to null
+        # and read the output timestamp without re-encoding the video.
+        try:
+            out = subprocess.run(
+                ["ffmpeg", "-nostdin", "-v", "error", "-i", path, "-map", "0:v:0",
+                 "-c", "copy", "-f", "null", "-", "-progress", "pipe:1", "-nostats"],
+                capture_output=True, text=True, timeout=20,
+            )
+            timestamps = re.findall(r"^out_time_us=(\d+)$", out.stdout, re.MULTILINE)
+            return int(timestamps[-1]) / 1_000_000 if out.returncode == 0 and timestamps else 0.0
+        except (OSError, subprocess.SubprocessError):
+            return 0.0
+    except (OSError, subprocess.SubprocessError, ValueError):
         return 0.0

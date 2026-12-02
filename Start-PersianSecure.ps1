@@ -56,7 +56,10 @@ try {
     $children += Start-ServiceProcess worker $python '-m celery -A config worker --pool solo -l info' $backend
     $children += Start-ServiceProcess beat $python '-m celery -A config beat -l info' $backend
     $children += Start-ServiceProcess frontend $node 'node_modules/vite/bin/vite.js --host 127.0.0.1 --strictPort' (Join-Path $PSScriptRoot 'frontend')
-    $children += Start-ServiceProcess test-video $ffmpeg '-v warning -re -f lavfi -i testsrc2=size=640x360:rate=15 -c:v libx264 -preset ultrafast -tune zerolatency -g 30 -pix_fmt yuv420p -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/test_video' $runtime
+    $demo = & $python backend/manage.py shell -c "from django.conf import settings; print(settings.VMS_DEMO_MODE)"
+    if ($demo -eq 'True') {
+        $children += Start-ServiceProcess test-video $ffmpeg '-v warning -re -f lavfi -i testsrc2=size=640x360:rate=15 -c:v libx264 -preset ultrafast -tune zerolatency -g 30 -pix_fmt yuv420p -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/test_video' $runtime
+    }
     Write-Output 'PersianSecure: http://127.0.0.1:5173/'
     while ($true) {
         foreach ($child in $children) {

@@ -38,7 +38,12 @@ class AnalyticsRule(models.Model):
     class Meta:
         verbose_name = _("قانون تحلیل")
         verbose_name_plural = _("قوانین تحلیل")
-        unique_together = ("camera", "kind")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["camera", "kind"], condition=~models.Q(kind="motion"),
+                name="one_analytics_rule_per_non_motion_kind",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.camera.name} — {self.get_kind_display()}"

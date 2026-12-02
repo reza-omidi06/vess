@@ -60,6 +60,16 @@ export const endpoints = api.injectEndpoints({
     testCamera: build.mutation<{ reachable: boolean; source: string }, number>({
       query: (id) => ({ url: `/cameras/${id}/test/`, method: "POST" }),
     }),
+    identifyCamera: build.mutation<Camera, number>({
+      query: (id) => ({ url: `/cameras/${id}/identify/`, method: "POST" }),
+      invalidatesTags: ["Camera"],
+    }),
+    setCameraRecording: build.mutation<Camera, { id: number; enabled: boolean }>({
+      query: ({ id, enabled }) => ({
+        url: `/cameras/${id}/recording/`, method: "POST", body: { enabled },
+      }),
+      invalidatesTags: ["Camera", "Summary", "Schedule"],
+    }),
     ptz: build.mutation<
       { ok: boolean },
       { id: number; action: string; pan?: number; tilt?: number; zoom?: number; token?: string }
@@ -82,6 +92,10 @@ export const endpoints = api.injectEndpoints({
       transformResponse: list<RecordingSchedule>,
       providesTags: ["Schedule"],
     }),
+    createSchedule: build.mutation<RecordingSchedule, Partial<RecordingSchedule>>({
+      query: (body) => ({ url: "/recording-schedules/", method: "POST", body }),
+      invalidatesTags: ["Schedule", "Camera", "Summary"],
+    }),
     updateSchedule: build.mutation<
       RecordingSchedule,
       { id: number; body: Partial<RecordingSchedule> }
@@ -91,7 +105,7 @@ export const endpoints = api.injectEndpoints({
         method: "PATCH",
         body,
       }),
-      invalidatesTags: ["Schedule", "Camera"],
+      invalidatesTags: ["Schedule", "Camera", "Summary"],
     }),
 
     // ---- Recordings ----
@@ -177,10 +191,13 @@ export const {
   useUpdateCameraMutation,
   useDeleteCameraMutation,
   useTestCameraMutation,
+  useIdentifyCameraMutation,
+  useSetCameraRecordingMutation,
   usePtzMutation,
   useOnvifDiscoverMutation,
   useOnvifProbeMutation,
   useSchedulesQuery,
+  useCreateScheduleMutation,
   useUpdateScheduleMutation,
   useRecordingsQuery,
   useCreateExportMutation,

@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from apps.accounts.models import log_action
 from apps.accounts.permissions import HasVmsPermission
-from apps.mediactl import client as media_client
+from apps.cameras.models import Camera
 
 from .models import ExportJob, Recording, RecordingSchedule
 from .serializers import (
@@ -32,23 +32,13 @@ class RecordingScheduleViewSet(viewsets.ModelViewSet):
     filterset_fields = ["camera", "mode"]
 
     def get_queryset(self):
-        return _org_filter(self.request, RecordingSchedule.objects.select_related("camera"))
+        return _org_filter(self.request, RecordingSchedule.objects.select_related("camera").filter(
+            camera__in=Camera.objects.operational(),
+        ))
 
     def perform_update(self, serializer):
         sched = serializer.save()
-        # Reconfigure MediaMTX recording for the camera.
-        media_client.sync_camera_path(
-            sched.camera,
-            record=sched.mode != "off",
-            segment_seconds=sched.segment_seconds,
-        )
         log_action(self.request, "schedule.update", sched.camera.name, mode=sched.mode)
-
-    def perform_create(self, serializer):
-        sched = serializer.save()
-        media_client.sync_camera_path(
-            sched.camera, record=sched.mode != "off", segment_seconds=sched.segment_seconds
-        )
 
 
 class RecordingViewSet(viewsets.ReadOnlyModelViewSet):

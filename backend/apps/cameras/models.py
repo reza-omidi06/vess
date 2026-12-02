@@ -6,6 +6,7 @@ Maps Shinobi's Monitor `details` JSON onto explicit fields: connection
 and detector settings. A Camera has one or more StreamProfiles (main/sub),
 optional PTZ presets, and belongs to CameraGroups used to build grid views.
 """
+from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -19,7 +20,16 @@ class CameraStatus(models.TextChoices):
     DISABLED = "disabled", _("غیرفعال")
 
 
+class CameraQuerySet(models.QuerySet):
+    def demo(self):
+        return self.filter(manufacturer="Demo", model="TestPattern", path="/test_video")
+
+    def operational(self):
+        return self if settings.VMS_DEMO_MODE else self.exclude(pk__in=self.demo())
+
+
 class Camera(models.Model):
+    objects = CameraQuerySet.as_manager()
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="cameras"
     )
@@ -45,6 +55,8 @@ class Camera(models.Model):
 
     manufacturer = models.CharField(max_length=120, blank=True, default="")
     model = models.CharField(max_length=120, blank=True, default="")
+    device_protocol = models.CharField(max_length=40, blank=True, default="")
+    nvr_channel = models.PositiveIntegerField(null=True, blank=True)
 
     # Runtime status (updated by health-check task).
     status = models.CharField(
@@ -69,7 +81,11 @@ class Camera(models.Model):
     @property
     def is_recording(self):
         sched = getattr(self, "schedule", None)
-        return bool(sched and sched.mode != "off")
+        return bool(self.enabled and sched and sched.mode != "off")
+
+    @property
+    def recording_active(self):
+        return self.is_recording and self.status == CameraStatus.ONLINE
 
 
 class StreamProfile(models.Model):

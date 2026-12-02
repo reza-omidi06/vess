@@ -1,7 +1,31 @@
+from io import StringIO
+
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import Organization, Role, User
+from apps.cameras.models import Camera
+from apps.events.models import AutomationRule, Event
+
+
+class DemoSeedTests(TestCase):
+    @override_settings(VMS_DEMO_MODE=False)
+    def test_existing_demo_sms_rule_cannot_match_an_operational_camera(self):
+        org = Organization.objects.create(name="Default", slug="default")
+        camera = Camera.objects.create(organization=org, name="Real camera")
+        demo = Camera.objects.create(
+            organization=org, name="Demo", manufacturer="Demo", model="TestPattern", path="/test_video",
+        )
+        rule = AutomationRule.objects.create(
+            organization=org, name="پیامک هشدار آتش", event_type="fire",
+            min_severity="info", action="send_sms", params={"phone": "+989120000000"},
+        )
+        call_command("seed_demo", stdout=StringIO())
+        rule.refresh_from_db()
+        self.assertEqual(rule.camera, demo)
+        self.assertFalse(rule.matches(Event(organization=org, camera=camera, type="fire", severity="critical")))
 
 
 class AuthRbacTests(APITestCase):

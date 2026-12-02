@@ -15,7 +15,7 @@ def run_automation(event_id):
     """Match all enabled rules of the event's org and execute their actions."""
     from .models import AutomationRule, Event
 
-    event = Event.objects.filter(id=event_id).select_related("camera").first()
+    event = Event.objects.operational().filter(id=event_id).select_related("camera").first()
     if not event:
         return 0
 

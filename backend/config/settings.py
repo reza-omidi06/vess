@@ -209,6 +209,15 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # ---------------------------------------------------------------------------
 # PersianSecure / media server integration
 # ---------------------------------------------------------------------------
+VMS_DEMO_MODE = os.environ.get("VMS_DEMO_MODE", "").lower() in {"1", "true", "yes"}
+
+HIKVISION_NVR = {
+    "URL": os.environ.get("HIKVISION_NVR_URL", ""),
+    "USERNAME": os.environ.get("HIKVISION_NVR_USERNAME", ""),
+    "PASSWORD": os.environ.get("HIKVISION_NVR_PASSWORD", ""),
+    "ORGANIZATION": os.environ.get("HIKVISION_NVR_ORGANIZATION", "default"),
+}
+
 MEDIAMTX = {
     "API_URL": os.environ.get("MEDIAMTX_API_URL", "http://mediamtx:9997"),
     "HLS_URL": os.environ.get("MEDIAMTX_HLS_URL", "http://localhost:8888"),

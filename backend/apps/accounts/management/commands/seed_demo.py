@@ -41,6 +41,12 @@ VIEWER_PERMS = [
     "analytics.view",
     "map.view",
 ]
+DEMO_SMS_RULES = [
+    ("پیامک هشدار آتش", "fire"),
+    ("پیامک هشدار دود", "smoke"),
+    ("پیامک عبور از خط", "tripwire"),
+]
+DEFAULT_DEMO_PHONE = "+989120000000"
 
 
 class Command(BaseCommand):
@@ -100,8 +106,25 @@ class Command(BaseCommand):
             if changed:
                 user.save()
 
-        self._seed_demo_camera(org)
-        self.stdout.write(self.style.SUCCESS("Demo seed complete."))
+        self._scope_legacy_demo_sms_rules(org)
+        if settings.VMS_DEMO_MODE:
+            self._seed_demo_camera(org)
+        self.stdout.write(self.style.SUCCESS("Initialization complete."))
+
+    def _scope_legacy_demo_sms_rules(self, org):
+        from apps.cameras.models import Camera
+        from apps.events.models import AutomationRule
+
+        camera = Camera.objects.demo().filter(organization=org).first()
+        if camera is None:
+            return
+        recipients = {DEFAULT_DEMO_PHONE, os.environ.get("ALARM_PHONE", DEFAULT_DEMO_PHONE)}
+        for name, event_type in DEMO_SMS_RULES:
+            for phone in recipients:
+                AutomationRule.objects.filter(
+                    organization=org, camera__isnull=True, name=name, event_type=event_type,
+                    min_severity="info", action="send_sms", params={"phone": phone},
+                ).update(camera=camera)
 
     def _seed_demo_camera(self, org):
         # Imported here to avoid app-loading order issues.
@@ -164,6 +187,8 @@ class Command(BaseCommand):
             ("object", {"demo": True}),
         ]
         for kind, config in rules:
+            if kind == "motion" and AnalyticsRule.objects.filter(camera=cam, kind=kind).exists():
+                continue
             rule, r_created = AnalyticsRule.objects.get_or_create(
                 camera=cam,
                 kind=kind,
@@ -177,15 +202,11 @@ class Command(BaseCommand):
         # logged by the worker; set kavenegar/twilio keys in .env to go live.
         from apps.events.models import AutomationRule
 
-        admin_phone = os.environ.get("ALARM_PHONE", "+989120000000")
-        sms_rules = [
-            ("پیامک هشدار آتش", "fire"),
-            ("پیامک هشدار دود", "smoke"),
-            ("پیامک عبور از خط", "tripwire"),
-        ]
-        for name, etype in sms_rules:
+        admin_phone = os.environ.get("ALARM_PHONE", DEFAULT_DEMO_PHONE)
+        for name, etype in DEMO_SMS_RULES:
             AutomationRule.objects.get_or_create(
                 organization=org,
+                camera=cam,
                 name=name,
                 defaults={
                     "event_type": etype,

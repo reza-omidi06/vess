@@ -72,7 +72,13 @@
     "snapshot": "عکس فوری",
     "ptz": "کنترل PTZ",
     "tour": "تور دوربین",
-    "wall": "دیوار تصویری"
+    "wall": "تمام‌صفحه",
+    "exitFullscreen": "خروج از تمام‌صفحه",
+    "backToGrid": "بازگشت به شبکه",
+    "enlarge": "بزرگ کردن تصویر {{name}}",
+    "fullscreenCamera": "نمای تمام‌صفحهٔ {{name}}",
+    "noPtz": "این دوربین از PTZ پشتیبانی نمی‌کند.",
+    "actionError": "عملیات انجام نشد."
   },
   "playback": {
     "title": "بازپخش ضبط‌ها",
@@ -113,7 +119,25 @@
     "delete": "حذف",
     "confirmDelete": "آیا از حذف این دوربین مطمئن هستید؟",
     "recordMode": "حالت ضبط",
-    "retention": "مدت نگهداری (روز)"
+    "retention": "مدت نگهداری (روز)",
+    "manufacturer": "سازنده",
+    "protocol": "پروتکل دستگاه",
+    "general": "اطلاعات دوربین",
+    "selectCamera": "انتخاب دوربین",
+    "discardCameraDraft": "با تغییر دوربین، ویرایش ذخیره‌نشده کنار گذاشته می‌شود. دوربین عوض شود؟",
+    "connection": "اتصال",
+    "nvrChannel": "کانال NVR {{channel}}",
+    "identify": "تشخیص دستگاه",
+    "identifySuccess": "اطلاعات دستگاه به‌روزرسانی شد.",
+    "identifyError": "سازنده از دستگاه قابل دریافت نبود.",
+    "onvifHost": "میزبان ONVIF",
+    "onvifPort": "پورت ONVIF",
+    "saveError": "ذخیرهٔ تنظیمات دوربین ناموفق بود.",
+    "recordingActive": "در حال ضبط",
+    "recordingPending": "در انتظار تصویر",
+    "startRecording": "شروع ضبط",
+    "stopRecording": "توقف ضبط",
+    "recordingError": "تغییر وضعیت ضبط ناموفق بود."
   },
   "recordModes": {
     "off": "خاموش",
@@ -133,7 +157,24 @@
     "acknowledgeAll": "تأیید همه",
     "acknowledged": "تأییدشده",
     "unacknowledged": "تأییدنشده",
-    "live": "زنده"
+    "live": "زنده",
+    "define": "تعریف رویداد",
+    "motionRule": "قانون حرکت",
+    "newRule": "قانون جدید",
+    "unnamedRule": "قانون حرکت {{id}}",
+    "motionRegion": "محدودهٔ تشخیص حرکت",
+    "regionSelected": "محدوده انتخاب شد",
+    "resetRegion": "پاک کردن محدوده",
+    "refreshImage": "تازه‌سازی تصویر",
+    "snapshotUnavailable": "تصویر دوربین در دسترس نیست.",
+    "snapshotLoading": "دریافت تصویر دوربین",
+    "regionHint": "دو گوشهٔ محدوده را روی تصویر انتخاب کنید. با کلیدهای جهت‌نما و Enter هم می‌توانید گوشه‌ها را مشخص کنید.",
+    "ruleName": "نام قانون",
+    "changedPercent": "حداقل سطح تغییر (%)",
+    "pixelThreshold": "آستانهٔ تغییر پیکسل",
+    "sampleInterval": "هر چند ثانیه بررسی شود",
+    "cooldown": "فاصلهٔ تکرار هشدار (ثانیه)",
+    "ruleError": "ذخیرهٔ قانون ناموفق بود. محدوده و تنظیمات را بررسی کنید."
   },
   "eventTypes": {
     "motion": "حرکت",
@@ -203,8 +244,7 @@
     "clearLine": "پاک کردن",
     "lineHint": "با دو کلیک روی تصویر، دو سر خط را مشخص کنید.",
     "lineSet": "خط تعریف شد ✓ — عبور از این خط هشدار بحرانی می‌دهد.",
-    "pickCameraFirst": "ابتدا دوربین را انتخاب کنید.",
-    "demoNote": "تا نصب مدل واقعی، این قانون در حالت نمایشی (demo) اجرا می‌شود."
+    "pickCameraFirst": "ابتدا دوربین را انتخاب کنید."
   },
   "access": {
     "title": "کنترل تردد",

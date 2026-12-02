@@ -51,7 +51,9 @@
   "liveview": {
     "title": "Live View", "layout": "Layout", "selectCamera": "Select camera",
     "noSignal": "No signal", "snapshot": "Snapshot", "ptz": "PTZ control",
-    "tour": "Camera tour", "wall": "Video wall"
+    "tour": "Camera tour", "wall": "Fullscreen", "exitFullscreen": "Exit fullscreen",
+    "backToGrid": "Back to grid", "enlarge": "Enlarge {{name}}", "fullscreenCamera": "Fullscreen for {{name}}",
+    "noPtz": "This camera does not support PTZ.", "actionError": "The action failed."
   },
   "playback": {
     "title": "Playback", "camera": "Camera", "date": "Date",
@@ -69,7 +71,16 @@
     "test": "Test connection", "reachable": "Reachable", "unreachable": "Unreachable",
     "enabled": "Enabled", "ptzEnabled": "PTZ support", "save": "Save", "cancel": "Cancel",
     "delete": "Delete", "confirmDelete": "Delete this camera?",
-    "recordMode": "Record mode", "retention": "Retention (days)"
+    "recordMode": "Record mode", "retention": "Retention (days)",
+    "manufacturer": "Manufacturer", "protocol": "Device protocol", "general": "Camera details",
+    "selectCamera": "Select camera",
+    "discardCameraDraft": "Switching cameras will discard the unsaved edits. Switch camera?",
+    "connection": "Connection", "nvrChannel": "NVR channel {{channel}}", "identify": "Identify device",
+    "identifySuccess": "Device details updated.", "identifyError": "The device did not report its manufacturer.",
+    "onvifHost": "ONVIF host", "onvifPort": "ONVIF port", "saveError": "Camera settings could not be saved.",
+    "recordingActive": "Recording", "recordingPending": "Waiting for video",
+    "startRecording": "Start recording", "stopRecording": "Stop recording",
+    "recordingError": "Recording status could not be changed."
   },
   "recordModes": {
     "off": "Off", "continuous": "Continuous", "motion": "Motion", "scheduled": "Scheduled"
@@ -78,7 +89,15 @@
     "title": "Events & Alarms", "type": "Type", "severity": "Severity", "camera": "Camera",
     "time": "Time", "status": "Status", "acknowledge": "Ack", "clear": "Clear",
     "acknowledgeAll": "Ack all", "acknowledged": "Acknowledged",
-    "unacknowledged": "Unacknowledged", "live": "Live"
+    "unacknowledged": "Unacknowledged", "live": "Live",
+    "define": "Define event", "motionRule": "Motion rule", "newRule": "New rule", "unnamedRule": "Motion rule {{id}}",
+    "motionRegion": "Motion detection region", "regionSelected": "Region selected", "resetRegion": "Clear region",
+    "refreshImage": "Refresh image", "snapshotUnavailable": "The camera image is unavailable.",
+    "snapshotLoading": "Loading camera image",
+    "regionHint": "Select two opposite corners in the image. You can also use the arrow keys and press Enter to set each corner.",
+    "ruleName": "Rule name", "changedPercent": "Minimum changed area (%)", "pixelThreshold": "Pixel-change threshold",
+    "sampleInterval": "Check every (seconds)", "cooldown": "Time between alarms (seconds)",
+    "ruleError": "The rule could not be saved. Check the region and settings."
   },
   "eventTypes": {
     "motion": "Motion", "alpr": "License plate", "object": "Object",
@@ -107,8 +126,7 @@
     "drawLine": "Draw the virtual line on the image", "clearLine": "Clear",
     "lineHint": "Click twice on the image to set the line endpoints.",
     "lineSet": "Line set ✓ — crossing raises a critical alarm.",
-    "pickCameraFirst": "Select a camera first.",
-    "demoNote": "Runs in demo mode until a real model is installed."
+    "pickCameraFirst": "Select a camera first."
   },
   "access": {
     "title": "Access Control", "doors": "Doors", "cardholders": "Cardholders",

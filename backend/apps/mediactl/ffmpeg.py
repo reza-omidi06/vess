@@ -1,5 +1,6 @@
 """ffmpeg helpers: snapshots and lightweight motion sampling."""
 import logging
+import os
 import subprocess
 import tempfile
 
@@ -36,9 +37,11 @@ def grab_snapshot(rtsp_url, timeout=15):
         )
         with open(tmp.name, "rb") as fh:
             return fh.read()
-    except (subprocess.SubprocessError, OSError) as exc:
-        logger.debug("snapshot failed: %s", exc)
+    except (subprocess.SubprocessError, OSError):
+        logger.debug("snapshot failed")
         return None
+    finally:
+        os.unlink(tmp.name)
 
 
 def probe_connectivity(rtsp_url, timeout=10):
@@ -62,5 +65,16 @@ def probe_connectivity(rtsp_url, timeout=10):
             cmd, timeout=timeout, capture_output=True, text=True
         )
         return out.returncode == 0 and "codec_name" in out.stdout
-    except subprocess.SubprocessError:
+    except FileNotFoundError:
+        # Direct Windows startup can ship FFmpeg without ffprobe.
+        try:
+            out = subprocess.run(
+                ["ffmpeg", "-nostdin", "-v", "error", "-rtsp_transport", "tcp", "-i", rtsp_url,
+                 "-map", "0:v:0", "-c", "copy", "-frames:v", "1", "-f", "null", "-"],
+                timeout=timeout, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            return out.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+    except (OSError, subprocess.SubprocessError):
         return False

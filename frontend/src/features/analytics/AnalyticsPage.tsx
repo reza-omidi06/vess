@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Box,
   Button,
@@ -39,8 +39,8 @@ import {
   useUpdateAnalyticsRuleMutation,
 } from "../../api/endpointsPhase2";
 import { useCamerasQuery } from "../../api/endpoints";
-import { useAppSelector } from "../../app/hooks";
 import { formatDateTime, toFa } from "../../utils/format";
+import { useCameraSnapshot as useSnapshotUrl } from "../cameras/useCameraSnapshot";
 
 const KIND_COLORS: Record<string, "secondary" | "warning" | "info" | "error" | "default"> = {
   alpr: "secondary",
@@ -50,30 +50,6 @@ const KIND_COLORS: Record<string, "secondary" | "warning" | "info" | "error" | "
   smoke: "default",
   tripwire: "error",
 };
-
-/** Authenticated camera snapshot as a blob URL (for line editor / heatmap bg). */
-function useSnapshotUrl(cameraId: number | null) {
-  const token = useAppSelector((s) => s.auth.access);
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let revoke: string | null = null;
-    setUrl(null);
-    if (!cameraId) return;
-    fetch(`/api/cameras/${cameraId}/snapshot/`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then((r) => (r.ok ? r.blob() : Promise.reject()))
-      .then((b) => {
-        revoke = URL.createObjectURL(b);
-        setUrl(revoke);
-      })
-      .catch(() => setUrl(null));
-    return () => {
-      if (revoke) URL.revokeObjectURL(revoke);
-    };
-  }, [cameraId, token]);
-  return url;
-}
 
 export default function AnalyticsPage() {
   const { t } = useTranslation();
@@ -117,7 +93,6 @@ function RulesTab() {
       config.line = line;
       config.sensitivity = 6.0;
     }
-    if (form.kind === "fire" || form.kind === "smoke") config.demo = true;
     await createRule({ ...form, camera: Number(form.camera), config });
     setOpen(false);
     setLine([]);
@@ -200,11 +175,6 @@ function RulesTab() {
             />
             {form.kind === "tripwire" && (
               <LineEditor cameraId={form.camera ? Number(form.camera) : null} line={line} onChange={setLine} />
-            )}
-            {(form.kind === "fire" || form.kind === "smoke") && (
-              <Typography variant="caption" color="text.secondary">
-                {t("analytics.demoNote")}
-              </Typography>
             )}
           </Stack>
         </DialogContent>

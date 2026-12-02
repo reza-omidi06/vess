@@ -19,7 +19,7 @@ def health(request):
 
 
 def _org_qs(request, model, org_path="organization"):
-    qs = model.objects.all()
+    qs = model.objects.operational()
     if not request.user.is_superuser:
         qs = qs.filter(**{org_path: request.user.organization})
     return qs
@@ -31,7 +31,7 @@ def summary(request):
     """KPI tiles for the dashboard."""
     cams = _org_qs(request, Camera)
     events = _org_qs(request, Event)
-    recs = Recording.objects.all()
+    recs = Recording.objects.filter(camera__in=Camera.objects.operational())
     if not request.user.is_superuser:
         recs = recs.filter(camera__organization=request.user.organization)
 
@@ -51,7 +51,11 @@ def summary(request):
                 "online": by_status.get(CameraStatus.ONLINE, 0),
                 "offline": by_status.get(CameraStatus.OFFLINE, 0),
                 "disabled": by_status.get(CameraStatus.DISABLED, 0),
-                "recording": cams.filter(schedule__mode__in=["continuous", "motion", "scheduled"]).count(),
+                "unknown": by_status.get(CameraStatus.UNKNOWN, 0),
+                "recording": cams.filter(
+                    enabled=True, status=CameraStatus.ONLINE,
+                    schedule__mode__in=["continuous", "motion", "scheduled"],
+                ).count(),
             },
             "events_24h": events.filter(ts__gte=day_ago).count(),
             "unacknowledged": events.filter(acknowledged=False, cleared=False).count(),

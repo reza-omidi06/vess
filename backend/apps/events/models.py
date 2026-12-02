@@ -30,7 +30,16 @@ class Severity(models.TextChoices):
     CRITICAL = "critical", _("بحرانی")
 
 
+class EventQuerySet(models.QuerySet):
+    def operational(self):
+        from django.conf import settings
+        from apps.cameras.models import Camera
+
+        return self if settings.VMS_DEMO_MODE else self.exclude(camera__in=Camera.objects.demo())
+
+
 class Event(models.Model):
+    objects = EventQuerySet.as_manager()
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="events"
     )

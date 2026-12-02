@@ -3,6 +3,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 
 from apps.accounts.permissions import HasVmsPermission
+from apps.cameras.models import Camera
 
 from .models import AnalyticsRule, ObjectDetection, PlateRead, PlateWatchlist
 from .serializers import (
@@ -27,30 +28,22 @@ class AnalyticsRuleViewSet(viewsets.ModelViewSet):
     filterset_fields = ["camera", "kind", "enabled"]
 
     def get_queryset(self):
-        return _org(self.request, AnalyticsRule.objects.select_related("camera"))
+        return _org(self.request, AnalyticsRule.objects.filter(
+            camera__in=Camera.objects.operational(),
+        ).select_related("camera"))
 
     def perform_create(self, serializer):
-        serializer.save(organization=self.request.user.organization)
+        serializer.save(organization=serializer.validated_data["camera"].organization)
 
     @action(detail=True, methods=["post"])
     def run_now(self, request, pk=None):
         """Trigger this rule's worker immediately (for testing)."""
         from . import tasks
 
-        rule = self.get_object()
-        if rule.kind == "alpr":
-            tasks.alpr_worker.delay(rule.id)
-        elif rule.kind == "object":
-            tasks.object_worker.delay(rule.id)
-        elif rule.kind == "fire":
-            tasks.fire_worker.delay(rule.id)
-        elif rule.kind == "smoke":
-            tasks.smoke_worker.delay(rule.id)
-        elif rule.kind == "tripwire":
-            tasks.tripwire_worker.delay(rule.id)
-        else:
-            tasks.motion_worker.delay(rule.camera_id)
-        return Response({"queued": True})
+        rule = tasks._active_rules().filter(pk=self.get_object().pk).first()
+        if not rule:
+            return Response({"detail": "قانون یا دوربین غیرفعال است."}, status=400)
+        return Response({"queued": tasks.dispatch_rule(rule)})
 
 
 class PlateReadViewSet(viewsets.ReadOnlyModelViewSet):

@@ -24,7 +24,7 @@ class EventViewSet(viewsets.ModelViewSet):
     ordering_fields = ["ts", "severity"]
 
     def get_queryset(self):
-        qs = Event.objects.select_related("camera", "ack_by")
+        qs = Event.objects.operational().select_related("camera", "ack_by")
         user = self.request.user
         if not user.is_superuser:
             qs = qs.filter(organization=user.organization)

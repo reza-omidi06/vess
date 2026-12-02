@@ -15,6 +15,10 @@ app.conf.beat_schedule = {
         "task": "apps.cameras.tasks.health_check_all",
         "schedule": 30.0,  # seconds
     },
+    "camera-device-info": {
+        "task": "apps.cameras.tasks.refresh_device_info",
+        "schedule": 300.0,
+    },
     "index-recordings": {
         "task": "apps.recordings.tasks.index_recordings",
         "schedule": 60.0,
@@ -25,7 +29,7 @@ app.conf.beat_schedule = {
     },
     "run-analytics-rules": {
         "task": "apps.analytics.tasks.run_enabled_rules",
-        "schedule": 20.0,
+        "schedule": 5.0,
     },
     "sync-federation": {
         "task": "apps.federation.tasks.sync_all_servers",

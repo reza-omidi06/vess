@@ -60,7 +60,7 @@ def system_health(request):
     from apps.recordings.models import Recording
 
     org_filter = {} if request.user.is_superuser else {"organization": request.user.organization}
-    cams = Camera.objects.filter(**org_filter)
+    cams = Camera.objects.operational().filter(**org_filter)
     recs = Recording.objects.all()
     if not request.user.is_superuser:
         recs = recs.filter(camera__organization=request.user.organization)

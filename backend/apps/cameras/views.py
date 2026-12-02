@@ -1,3 +1,5 @@
+from django.db import transaction
+from django.db.models import F
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
@@ -6,10 +8,11 @@ from apps.accounts.models import log_action
 from apps.accounts.permissions import HasVmsPermission, OrgScopedQuerysetMixin
 from apps.mediactl import client as media_client
 from apps.mediactl import ffmpeg
+from apps.recordings.models import RecordingSchedule
 
-from . import onvif
+from . import device_info, onvif
 from .models import Camera, CameraGroup, PtzPreset
-from .serializers import CameraGroupSerializer, CameraSerializer, PtzPresetSerializer
+from .serializers import CameraGroupSerializer, CameraSerializer, PtzPresetSerializer, RecordingRequest
 
 
 class CameraViewSet(OrgScopedQuerysetMixin, viewsets.ModelViewSet):
@@ -17,9 +20,14 @@ class CameraViewSet(OrgScopedQuerysetMixin, viewsets.ModelViewSet):
     permission_classes = [HasVmsPermission]
     required_perm = "camera.manage"
     required_perm_read = "camera.view"
-    queryset = Camera.objects.all().prefetch_related("stream_profiles", "ptz_presets")
+    queryset = Camera.objects.select_related("schedule", "organization").prefetch_related(
+        "stream_profiles", "ptz_presets",
+    )
     search_fields = ["name", "location", "manufacturer", "model"]
     filterset_fields = ["status", "enabled"]
+
+    def get_queryset(self):
+        return super().get_queryset().operational()
 
     def perform_create(self, serializer):
         camera = serializer.save()
@@ -28,13 +36,56 @@ class CameraViewSet(OrgScopedQuerysetMixin, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         camera = serializer.save()
-        media_client.sync_camera_path(camera, record=camera.is_recording)
+        schedule = getattr(camera, "schedule", None)
+        media_client.sync_camera_path(
+            camera, record=camera.is_recording,
+            segment_seconds=schedule.segment_seconds if schedule else 60,
+        )
         log_action(self.request, "camera.update", camera.name)
 
     def perform_destroy(self, instance):
         media_client.remove_camera_path(instance)
         log_action(self.request, "camera.delete", instance.name)
         instance.delete()
+
+    @action(detail=True, methods=["post"])
+    def identify(self, request, pk=None):
+        camera = self.get_object()
+        fields = device_info.detect(camera, device_info.recorder_channels(), refresh=True)
+        Camera.objects.filter(pk=camera.pk, updated_at=camera.updated_at).update(**fields)
+        camera.refresh_from_db()
+        return Response(self.get_serializer(camera).data)
+
+    @action(detail=True, methods=["post"])
+    def recording(self, request, pk=None):
+        payload = RecordingRequest(data=request.data)
+        payload.is_valid(raise_exception=True)
+        enable = payload.validated_data["enabled"]
+        camera_id = self.get_object().pk
+        with transaction.atomic():
+            # Take the write lock before touching the media server, including on SQLite.
+            if not Camera.objects.filter(pk=camera_id).update(enabled=F("enabled")):
+                return Response(status=404)
+            camera = Camera.objects.get(pk=camera_id)
+            if enable and not camera.enabled:
+                return Response({"detail": "ابتدا دوربین را فعال کنید."}, status=400)
+            schedule = getattr(camera, "schedule", None)
+            if not media_client.sync_camera_path(
+                camera, record=enable, segment_seconds=schedule.segment_seconds if schedule else 60,
+            ):
+                transaction.set_rollback(True)
+                return Response({"detail": "اعمال تنظیم ضبط در سرور تصویر ناموفق بود."}, status=502)
+            if schedule:
+                mode = RecordingSchedule.Mode.CONTINUOUS if enable else RecordingSchedule.Mode.OFF
+                RecordingSchedule.objects.filter(pk=schedule.pk).update(mode=mode)
+            elif enable:
+                # The media path has already been updated, so skip the save signal.
+                RecordingSchedule.objects.bulk_create([
+                    RecordingSchedule(camera=camera, mode=RecordingSchedule.Mode.CONTINUOUS),
+                ])
+            log_action(request, "camera.recording", camera.name, enabled=enable)
+        camera.refresh_from_db()
+        return Response(self.get_serializer(camera).data)
 
     @action(detail=True, methods=["post"])
     def test(self, request, pk=None):
@@ -48,7 +99,7 @@ class CameraViewSet(OrgScopedQuerysetMixin, viewsets.ModelViewSet):
     def snapshot(self, request, pk=None):
         """Return a fresh JPEG snapshot from the camera."""
         camera = self.get_object()
-        url = media_client.build_source_url(camera)
+        url = media_client.playback_urls(camera)["rtsp"]
         data = ffmpeg.grab_snapshot(url)
         if not data:
             return Response(
