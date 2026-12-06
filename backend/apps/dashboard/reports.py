@@ -90,7 +90,7 @@ def report(request, kind):
     if kind == "plates":
         from apps.analytics.models import PlateRead
 
-        qs = _filters(request, PlateRead.objects.filter(**org_filter).select_related("camera"))
+        qs = _filters(request, PlateRead.objects.operational().filter(**org_filter).select_related("camera"))
         rows = (
             (p.ts.isoformat(), p.plate, f"{p.confidence:.0f}", p.camera.name,
              "بله" if p.watchlist_hit else "خیر")

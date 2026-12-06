@@ -9,7 +9,7 @@ import {
 import type { RootState } from "../app/store";
 import { logout, setCredentials } from "../features/auth/authSlice";
 
-const API_BASE = import.meta.env.VITE_API_BASE || "/api";
+export const API_BASE = import.meta.env.VITE_API_BASE || "/api";
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: API_BASE,

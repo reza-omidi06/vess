@@ -23,6 +23,7 @@ export interface PlaybackUrls {
 
 export interface Camera {
   id: number;
+  organization_id: number;
   name: string;
   location: string;
   enabled: boolean;
@@ -35,6 +36,8 @@ export interface Camera {
   password?: string;
   onvif_host: string;
   onvif_port: number;
+  onvif_service: string;
+  rtsp_transport: string;
   onvif_enabled: boolean;
   manufacturer: string;
   model: string;
@@ -84,6 +87,7 @@ export interface VmsEvent {
   severity: "info" | "warning" | "critical";
   details: Record<string, unknown>;
   snapshot: string | null;
+  clip_status?: "" | "pending" | "ready" | "failed";
   ts: string;
   acknowledged: boolean;
   ack_by_name?: string;
@@ -118,10 +122,11 @@ export interface AnalyticsRule {
   id: number;
   camera: number;
   camera_name?: string;
-  kind: "motion" | "object" | "alpr" | "fire" | "smoke" | "tripwire";
+  kind: "motion" | "object" | "alpr" | "fire" | "smoke" | "tripwire" | "offline" | "external" | "object_change";
   enabled: boolean;
   config: Record<string, unknown>;
   interval_seconds: number;
+  reference_ready?: boolean;
 }
 
 export interface PlateRead {
@@ -274,7 +279,7 @@ export interface AutomationRule {
   min_severity: "info" | "warning" | "critical";
   camera: number | null;
   camera_name?: string;
-  action: "webhook" | "unlock_door" | "lock_door" | "set_threat";
+  action: "webhook" | "unlock_door" | "lock_door" | "set_threat" | "send_sms" | "voice_call";
   params: Record<string, unknown>;
   last_run: string | null;
   run_count: number;

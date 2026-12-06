@@ -221,7 +221,7 @@ class Command(BaseCommand):
         PlateWatchlist.objects.get_or_create(
             organization=org,
             plate="12ب34567",
-            defaults={"reason": "خودروی تحت تعقیب (نمونه)", "active": True},
+            defaults={"reason": "خودروی تحت تعقیب (نمونه)", "active": True, "demo": True},
         )
 
         # Push/update the MediaMTX path (no-op if the media server is not up yet).

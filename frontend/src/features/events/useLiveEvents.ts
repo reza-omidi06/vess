@@ -35,8 +35,8 @@ export function useLiveEvents() {
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          if (msg.type === "event") {
-            dispatch(api.util.invalidateTags(["Event"]));
+          if (["events.changed", "connected", "event"].includes(msg.type)) {
+            dispatch(api.util.invalidateTags(["Event", "Summary"]));
           }
         } catch {
           /* ignore */

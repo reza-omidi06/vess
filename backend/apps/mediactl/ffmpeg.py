@@ -44,12 +44,13 @@ def grab_snapshot(rtsp_url, timeout=15):
         os.unlink(tmp.name)
 
 
-def probe_connectivity(rtsp_url, timeout=10):
+def probe_connectivity(rtsp_url, timeout=10, *, transport="tcp"):
     """Return True if ffprobe can read a stream header from the URL."""
+    protocol = {"auto": "tcp+udp", "multicast": "udp_multicast"}.get(transport, transport)
     cmd = [
         "ffprobe",
         "-rtsp_transport",
-        "tcp",
+        protocol,
         "-v",
         "error",
         "-select_streams",
@@ -69,7 +70,7 @@ def probe_connectivity(rtsp_url, timeout=10):
         # Direct Windows startup can ship FFmpeg without ffprobe.
         try:
             out = subprocess.run(
-                ["ffmpeg", "-nostdin", "-v", "error", "-rtsp_transport", "tcp", "-i", rtsp_url,
+                ["ffmpeg", "-nostdin", "-v", "error", "-rtsp_transport", protocol, "-i", rtsp_url,
                  "-map", "0:v:0", "-c", "copy", "-frames:v", "1", "-f", "null", "-"],
                 timeout=timeout, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )

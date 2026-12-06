@@ -15,12 +15,9 @@ logger = logging.getLogger(__name__)
 def health_check_all():
     """
     Poll MediaMTX for each enabled camera's path readiness and update status.
-    Emits an 'offline' Event (and WS push) on online->offline transitions.
+    Updates status; operator-defined rules decide which outages raise alerts.
     """
     from django.core.cache import cache
-
-    from apps.events.models import Event
-    from apps.events.utils import broadcast_event
 
     from .models import Camera, CameraStatus
 
@@ -46,20 +43,11 @@ def health_check_all():
                 pk=camera.pk, enabled=True, status=prev, last_seen=camera.last_seen,
             ).update(status=CameraStatus.UNKNOWN)
         elif ready is False and (prev != CameraStatus.ONLINE or stale):
-            updated = Camera.objects.filter(
+            Camera.objects.filter(
                 pk=camera.pk, enabled=True, status=prev, last_seen=camera.last_seen,
             ).update(
                 status=CameraStatus.OFFLINE,
             )
-            if updated and prev == CameraStatus.ONLINE:
-                ev = Event.objects.create(
-                    organization=camera.organization,
-                    camera=camera,
-                    type="offline",
-                    severity="warning",
-                    details={"message": "ارتباط دوربین قطع شد."},
-                )
-                broadcast_event(ev)
 
     # Mark disabled cameras.
     Camera.objects.filter(enabled=False).exclude(
@@ -88,14 +76,21 @@ def _probe_stream(camera):
 
 @shared_task
 def refresh_device_info():
+    from apps.recordings.tasks import apply_recording_folder
+
     from . import device_info
     from .models import Camera
 
     cameras = list(Camera.objects.operational().filter(enabled=True).select_related("organization"))
     channels = device_info.recorder_channels()
+    changed_organizations = set()
     with ThreadPoolExecutor(max_workers=8) as pool:
         for camera, fields in zip(cameras, pool.map(lambda cam: device_info.detect(cam, channels), cameras)):
-            Camera.objects.filter(pk=camera.pk, updated_at=camera.updated_at).update(**fields)
+            updated = Camera.objects.filter(pk=camera.pk, updated_at=camera.updated_at).update(**fields)
+            if updated and fields.get("nvr_channel", camera.nvr_channel) != camera.nvr_channel:
+                changed_organizations.add(camera.organization_id)
+    for organization_id in changed_organizations:
+        apply_recording_folder(organization_id)
     return len(cameras)
 
 
@@ -103,13 +98,17 @@ def refresh_device_info():
 def resync_all_paths():
     """Push every enabled camera's path into MediaMTX (e.g. after a restart)."""
     from django.conf import settings
+    from apps.recordings.tasks import provision_camera_folder
     from .models import Camera
 
     count = 0
     if not settings.VMS_DEMO_MODE:
         for demo in Camera.objects.demo():
             media_client.remove_camera_path(demo)
-    for camera in Camera.objects.operational().filter(enabled=True).select_related("schedule"):
+    for camera in Camera.objects.operational().select_related("schedule"):
+        provision_camera_folder(camera)
+        if not camera.enabled:
+            continue
         schedule = getattr(camera, "schedule", None)
         media_client.sync_camera_path(
             camera, record=camera.is_recording,

@@ -2,6 +2,8 @@
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
+EVENT_ARCHIVE_ADMIN_GROUP = "event_archive_admins"
+
 
 def event_payload(event):
     return {
@@ -27,3 +29,13 @@ def broadcast_event(event):
         group,
         {"type": "event.message", "payload": event_payload(event)},
     )
+
+
+def broadcast_events_changed(organization_id):
+    layer = get_channel_layer()
+    if layer is None:
+        return
+    message = {"type": "events.changed"}
+    send = async_to_sync(layer.group_send)
+    send(f"org_{organization_id}", message)
+    send(EVENT_ARCHIVE_ADMIN_GROUP, {**message, "organization_id": organization_id})

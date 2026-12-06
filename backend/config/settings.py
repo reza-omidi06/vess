@@ -25,6 +25,12 @@ def env_list(name, default=""):
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+CAMERA_DISCOVERY_ADAPTERS = env_list("CAMERA_DISCOVERY_ADAPTERS")
+CAMERA_DISCOVERY_INTERFACES = env_list("CAMERA_DISCOVERY_INTERFACES")
+STORAGE_EXTRA_ROOTS = env_list("STORAGE_EXTRA_ROOTS")
+ATTENDANCE_API_ALLOWED_ENDPOINTS = env_list("ATTENDANCE_API_ALLOWED_ENDPOINTS")
+
+
 # ---------------------------------------------------------------------------
 # Core
 # ---------------------------------------------------------------------------
@@ -151,6 +157,7 @@ if not os.environ.get("REDIS_URL") and DEBUG:
 CELERY_BROKER_URL = REDIS_URL
 CELERY_RESULT_BACKEND = REDIS_URL
 CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_EAGER", False)
+LIVE_ANALYTICS_ENABLED = env_bool("LIVE_ANALYTICS_ENABLED", False)
 CELERY_TIMEZONE = "Asia/Tehran"
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 

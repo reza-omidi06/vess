@@ -29,10 +29,12 @@ function Start-ServiceProcess($name,$exe,$arguments,$directory) {
     Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $directory -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $runtime "$name.log") -RedirectStandardError (Join-Path $runtime "$name.error.log")
 }
 foreach ($port in 6379,9997,8000,5173) {
-    if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) { throw "Port $port is already in use." }
+    if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue |
+        Where-Object OwningProcess -gt 0) { throw "Port $port is already in use." }
 }
 # An explicit local setting overrides the compose .env values.
 $env:DJANGO_SETTINGS_MODULE = 'config.settings_windows'
+$env:LIVE_ANALYTICS_ENABLED = 'true'
 $env:MTX_RTMP = 'no'
 $env:MTX_SRT = 'no'
 $env:MTX_MOQ = 'no'
@@ -55,6 +57,7 @@ try {
     $children += Start-ServiceProcess backend $python '-m uvicorn config.asgi:application --host 127.0.0.1 --port 8000' $backend
     $children += Start-ServiceProcess worker $python '-m celery -A config worker --pool solo -l info' $backend
     $children += Start-ServiceProcess beat $python '-m celery -A config beat -l info' $backend
+    $children += Start-ServiceProcess analytics $python '-u manage.py run_live_analytics' $backend
     $children += Start-ServiceProcess frontend $node 'node_modules/vite/bin/vite.js --host 127.0.0.1 --strictPort' (Join-Path $PSScriptRoot 'frontend')
     $demo = & $python backend/manage.py shell -c "from django.conf import settings; print(settings.VMS_DEMO_MODE)"
     if ($demo -eq 'True') {

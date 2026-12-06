@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -9,7 +10,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Grid,
   IconButton,
   MenuItem,
   Stack,
@@ -17,8 +17,8 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
+import EditIcon from "@mui/icons-material/Edit";
 import BoltIcon from "@mui/icons-material/Bolt";
 import { useTranslation } from "react-i18next";
 
@@ -28,48 +28,57 @@ import {
   useDeleteAutomationRuleMutation,
   useUpdateAutomationRuleMutation,
 } from "../../api/endpointsOps";
-import { useCamerasQuery } from "../../api/endpoints";
 import { useDoorsQuery } from "../../api/endpointsPhase2";
+import type { AutomationRule, Camera } from "../../api/types";
 import { formatDateTime, toFa } from "../../utils/format";
+import { readableError, RuleSection, SeveritySelect } from "../rules/RuleResponse";
 
-const EVENT_TYPES = ["", "motion", "tripwire", "fire", "smoke", "alpr", "object", "offline", "tamper", "manual"];
+const EVENT_TYPES = ["", "motion", "tripwire", "fire", "smoke", "alpr", "object", "object_change", "offline", "tamper", "manual"];
 const ACTIONS = ["send_sms", "voice_call", "webhook", "unlock_door", "lock_door", "set_threat"] as const;
 
-export default function AutomationPage() {
+type EventRuleForm = Pick<AutomationRule, "name" | "event_type" | "min_severity" | "action" | "camera" | "params">;
+const initialForm: EventRuleForm = { name: "", event_type: "", min_severity: "info", camera: null, action: "webhook", params: {} };
+
+export default function EventRules({ cameras, addOpen, onCloseAdd }: { cameras: Camera[]; addOpen: boolean; onCloseAdd: () => void }) {
   const { t } = useTranslation();
-  const { data: rules } = useAutomationRulesQuery();
-  const { data: cameras } = useCamerasQuery();
+  const { data: rules, isError, isLoading } = useAutomationRulesQuery();
   const { data: doors } = useDoorsQuery();
   const [createRule] = useCreateAutomationRuleMutation();
   const [updateRule] = useUpdateAutomationRuleMutation();
   const [deleteRule] = useDeleteAutomationRuleMutation();
 
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<any>({
-    name: "",
-    event_type: "",
-    min_severity: "info",
-    camera: "",
-    action: "webhook",
-    params: {},
-  });
-  const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
-  const setParam = (k: string, v: any) =>
-    setForm((f: any) => ({ ...f, params: { ...f.params, [k]: v } }));
-
-  const save = async () => {
-    const body: any = { ...form, camera: form.camera === "" ? null : Number(form.camera) };
-    await createRule(body);
-    setOpen(false);
-    setForm({ name: "", event_type: "", min_severity: "info", camera: "", action: "webhook", params: {} });
+  const [editing, setEditing] = useState<number>();
+  const [error, setError] = useState("");
+  const [form, setForm] = useState(initialForm);
+  const set = <K extends keyof EventRuleForm>(key: K, value: EventRuleForm[K]) =>
+    setForm((old) => ({ ...old, [key]: value }));
+  const setParam = (key: string, value: string | number) =>
+    setForm((old) => ({ ...old, params: { ...old.params, [key]: value } }));
+  const close = () => {
+    setEditing(undefined);
+    setError("");
+    setForm(initialForm);
+    onCloseAdd();
   };
 
-  const triggerSummary = (r: any) =>
+  const save = async () => {
+    setError("");
+    const body = { ...form, name: form.name.trim() };
+    try {
+      if (editing) await updateRule({ id: editing, body }).unwrap();
+      else await createRule(body).unwrap();
+      close();
+    } catch (reason) {
+      setError(readableError(reason) || t("events.ruleError"));
+    }
+  };
+
+  const triggerSummary = (r: AutomationRule) =>
     `${r.event_type ? t(`eventTypes.${r.event_type}`) : t("automation.anyEvent")} · ${t(
       `severity.${r.min_severity}`
     )}+${r.camera_name ? ` · ${r.camera_name}` : ""}`;
 
-  const actionSummary = (r: any) => {
+  const actionSummary = (r: AutomationRule) => {
     if (r.action === "webhook") return `${t("automation.actions.webhook")}: ${r.params?.url || ""}`;
     if (r.action === "set_threat")
       return `${t("automation.actions.set_threat")}: ${t(`threat.${r.params?.level || "green"}`)}`;
@@ -79,20 +88,19 @@ export default function AutomationPage() {
     return `${t(`automation.actions.${r.action}`)}: ${door?.name || r.params?.door || ""}`;
   };
 
+  const sms = form.action === "send_sms" || form.action === "voice_call";
+  const doorAction = form.action === "unlock_door" || form.action === "lock_door";
+  const ready = Boolean(form.name.trim()
+    && (!sms || String(form.params.phone ?? "").trim())
+    && (!doorAction || form.params.door)
+    && (form.action !== "webhook" || String(form.params.url ?? "").trim()));
+
   return (
     <Box>
-      <Stack direction="row" alignItems="center" sx={{ mb: 2 }}>
-        <Typography variant="h4">{t("automation.title")}</Typography>
-        <Box sx={{ flexGrow: 1 }} />
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
-          {t("automation.addRule")}
-        </Button>
-      </Stack>
-
-      <Grid container spacing={2}>
+      {(isError || (error && !addOpen && !editing)) && <Alert severity="error" sx={{ mb: 2 }}>{error || t("events.ruleError")}</Alert>}
+      <Stack spacing={1.5}>
         {(rules || []).map((r) => (
-          <Grid item xs={12} md={6} lg={4} key={r.id}>
-            <Card>
+            <Card key={r.id}>
               <CardContent>
                 <Stack direction="row" alignItems="center" spacing={1}>
                   <BoltIcon color={r.enabled ? "warning" : "disabled"} />
@@ -103,7 +111,15 @@ export default function AutomationPage() {
                     checked={r.enabled}
                     onChange={(e) => updateRule({ id: r.id, body: { enabled: e.target.checked } })}
                   />
-                  <IconButton size="small" color="error" onClick={() => deleteRule(r.id)}>
+                  <IconButton size="small" aria-label={t("common.edit")} onClick={() => {
+                    const { name, event_type, min_severity, camera, action, params } = r;
+                    setForm({ name, event_type, min_severity, camera, action, params });
+                    setError("");
+                    setEditing(r.id);
+                  }}>
+                    <EditIcon fontSize="small" />
+                  </IconButton>
+                  <IconButton size="small" color="error" aria-label={t("common.delete")} onClick={() => deleteRule(r.id)}>
                     <DeleteIcon fontSize="small" />
                   </IconButton>
                 </Stack>
@@ -117,23 +133,18 @@ export default function AutomationPage() {
                 </Stack>
               </CardContent>
             </Card>
-          </Grid>
         ))}
-        {!rules?.length && (
-          <Grid item xs={12}>
+        {!isLoading && !isError && !rules?.length && <Card variant="outlined"><CardContent>
             <Typography color="text.secondary">{t("automation.empty")}</Typography>
-          </Grid>
-        )}
-      </Grid>
+        </CardContent></Card>}
+      </Stack>
 
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{t("automation.addRule")}</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={2} sx={{ mt: 1 }}>
+      <Dialog open={addOpen || Boolean(editing)} onClose={close} fullWidth maxWidth="md">
+        <DialogTitle>{t(editing ? "rules.edit" : "rules.add")}</DialogTitle>
+        <DialogContent dividers sx={{ bgcolor: "background.default" }}>
+          <Stack spacing={2}>
+           <RuleSection title={t("rules.sourceAndCondition")}>
             <TextField label={t("automation.ruleName")} value={form.name} onChange={(e) => set("name", e.target.value)} />
-            <Typography variant="subtitle2" color="text.secondary">
-              {t("automation.trigger")}
-            </Typography>
             <TextField select label={t("events.type")} value={form.event_type} onChange={(e) => set("event_type", e.target.value)}>
               {EVENT_TYPES.map((et) => (
                 <MenuItem key={et || "any"} value={et}>
@@ -141,14 +152,8 @@ export default function AutomationPage() {
                 </MenuItem>
               ))}
             </TextField>
-            <TextField select label={t("events.severity")} value={form.min_severity} onChange={(e) => set("min_severity", e.target.value)}>
-              {["info", "warning", "critical"].map((s) => (
-                <MenuItem key={s} value={s}>
-                  {t(`severity.${s}`)}+
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField select label={t("playback.camera")} value={form.camera} onChange={(e) => set("camera", e.target.value)}>
+            <TextField select label={t("playback.camera")} value={form.camera ?? ""} onChange={(e) =>
+              set("camera", e.target.value === "" ? null : Number(e.target.value))}>
               <MenuItem value="">{t("automation.anyCamera")}</MenuItem>
               {(cameras || []).map((c) => (
                 <MenuItem key={c.id} value={c.id}>
@@ -156,10 +161,13 @@ export default function AutomationPage() {
                 </MenuItem>
               ))}
             </TextField>
-            <Typography variant="subtitle2" color="text.secondary">
-              {t("automation.action")}
-            </Typography>
-            <TextField select label={t("automation.action")} value={form.action} onChange={(e) => set("action", e.target.value)}>
+           </RuleSection>
+           <RuleSection title={t("rules.response")}>
+            <SeveritySelect minimum value={form.min_severity} onChange={(value) => set("min_severity", value)} />
+            <TextField select label={t("automation.action")} value={form.action} onChange={(e) => {
+              const action = e.target.value as AutomationRule["action"];
+              setForm((old) => ({ ...old, action, params: action === "set_threat" ? { level: "yellow" } : {} }));
+            }}>
               {ACTIONS.map((a) => (
                 <MenuItem key={a} value={a}>
                   {t(`automation.actions.${a}`)}
@@ -169,7 +177,7 @@ export default function AutomationPage() {
             {form.action === "webhook" && (
               <TextField label="URL" dir="ltr" placeholder="https://example.com/hook" value={form.params.url || ""} onChange={(e) => setParam("url", e.target.value)} />
             )}
-            {(form.action === "send_sms" || form.action === "voice_call") && (
+            {sms && (
               <>
                 <TextField
                   label={t("automation.phone")}
@@ -188,7 +196,7 @@ export default function AutomationPage() {
                 />
               </>
             )}
-            {(form.action === "unlock_door" || form.action === "lock_door") && (
+            {doorAction && (
               <TextField select label={t("access.door")} value={form.params.door || ""} onChange={(e) => setParam("door", Number(e.target.value))}>
                 {(doors || []).map((d) => (
                   <MenuItem key={d.id} value={d.id}>
@@ -206,11 +214,14 @@ export default function AutomationPage() {
                 ))}
               </TextField>
             )}
+           </RuleSection>
+           {error && <Alert severity="error">{error}</Alert>}
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
-          <Button variant="contained" onClick={save} disabled={!form.name}>
+          <Button onClick={close}>{t("common.cancel")}</Button>
+          <Box sx={{ flex: 1 }} />
+          <Button variant="contained" onClick={save} disabled={!ready}>
             {t("common.save")}
           </Button>
         </DialogActions>

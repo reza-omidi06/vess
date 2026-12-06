@@ -26,17 +26,25 @@ export const phase2 = api.injectEndpoints({
       transformResponse: list<AnalyticsRule>,
       providesTags: ["AnalyticsRule"],
     }),
-    createAnalyticsRule: build.mutation<AnalyticsRule, Partial<AnalyticsRule>>({
+    createAnalyticsRule: build.mutation<AnalyticsRule, Partial<AnalyticsRule> & { reference_token?: string }>({
       query: (body) => ({ url: "/analytics-rules/", method: "POST", body }),
       invalidatesTags: ["AnalyticsRule"],
     }),
-    updateAnalyticsRule: build.mutation<AnalyticsRule, { id: number; body: Partial<AnalyticsRule> }>({
+    updateAnalyticsRule: build.mutation<AnalyticsRule, {
+      id: number; body: Partial<AnalyticsRule> & { reference_token?: string };
+    }>({
       query: ({ id, body }) => ({ url: `/analytics-rules/${id}/`, method: "PATCH", body }),
       invalidatesTags: ["AnalyticsRule"],
     }),
     deleteAnalyticsRule: build.mutation<void, number>({
       query: (id) => ({ url: `/analytics-rules/${id}/`, method: "DELETE" }),
       invalidatesTags: ["AnalyticsRule"],
+    }),
+    captureRuleReference: build.mutation<{ reference_token: string; image: string }, number>({
+      query: (camera) => ({ url: "/analytics-rules/reference/", method: "POST", body: { camera } }),
+    }),
+    ruleNotificationOptions: build.query<{ sms_available: boolean; plate_available: boolean }, void>({
+      query: () => "/analytics-rules/notification-options/",
     }),
     runRuleNow: build.mutation<{ queued?: boolean; detected?: boolean }, number>({
       query: (id) => ({ url: `/analytics-rules/${id}/run_now/`, method: "POST" }),
@@ -212,6 +220,8 @@ export const {
   useAnalyticsRulesQuery,
   useCreateAnalyticsRuleMutation,
   useUpdateAnalyticsRuleMutation,
+  useCaptureRuleReferenceMutation,
+  useRuleNotificationOptionsQuery,
   useDeleteAnalyticsRuleMutation,
   useRunRuleNowMutation,
   usePlateReadsQuery,

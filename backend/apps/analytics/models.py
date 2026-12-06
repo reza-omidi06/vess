@@ -21,6 +21,9 @@ class AnalyticsRule(models.Model):
         FIRE = "fire", _("آتش")
         SMOKE = "smoke", _("دود")
         TRIPWIRE = "tripwire", _("عبور از خط")
+        OFFLINE = "offline", _("قطع تصویر")
+        OBJECT_CHANGE = "object_change", _("جابه‌جایی یا برداشتن شیء")
+        EXTERNAL = "external", _("الگوی وابسته به دستگاه یا موتور تحلیل")
 
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="analytics_rules"
@@ -28,11 +31,12 @@ class AnalyticsRule(models.Model):
     camera = models.ForeignKey(
         Camera, on_delete=models.CASCADE, related_name="analytics_rules"
     )
-    kind = models.CharField(max_length=10, choices=Kind.choices)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
     enabled = models.BooleanField(default=True)
     # Free-form detector config: {sensitivity, zones:[[[x,y],...]], classes:[...],
     #   country, min_confidence, interval_seconds}
     config = models.JSONField(default=dict, blank=True)
+    object_reference = models.BinaryField(default=bytes, editable=False)
     interval_seconds = models.PositiveIntegerField(default=15)
 
     class Meta:
@@ -40,8 +44,8 @@ class AnalyticsRule(models.Model):
         verbose_name_plural = _("قوانین تحلیل")
         constraints = [
             models.UniqueConstraint(
-                fields=["camera", "kind"], condition=~models.Q(kind="motion"),
-                name="one_analytics_rule_per_non_motion_kind",
+                fields=["camera", "kind"], condition=models.Q(kind__in=["object", "alpr", "fire", "smoke"]),
+                name="one_analytics_rule_per_legacy_detector",
             ),
         ]
 
@@ -49,9 +53,15 @@ class AnalyticsRule(models.Model):
         return f"{self.camera.name} — {self.get_kind_display()}"
 
 
+class CameraResultQuerySet(models.QuerySet):
+    def operational(self):
+        return self.filter(camera__in=Camera.objects.operational(), confidence__gte=0, confidence__lte=100)
+
+
 class PlateRead(models.Model):
     """A single license-plate recognition result."""
 
+    objects = CameraResultQuerySet.as_manager()
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="plate_reads"
     )
@@ -78,6 +88,7 @@ class PlateRead(models.Model):
 class ObjectDetection(models.Model):
     """A single object-detection result (person, car, ...)."""
 
+    objects = CameraResultQuerySet.as_manager()
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="object_detections"
     )
@@ -130,15 +141,25 @@ class MotionHeatmap(models.Model):
         return f"{self.camera.name} — {self.date}"
 
 
+class PlateWatchlistQuerySet(models.QuerySet):
+    def operational(self):
+        from django.conf import settings
+
+        valid = self.exclude(plate__contains="?")
+        return valid if settings.VMS_DEMO_MODE else valid.filter(demo=False)
+
+
 class PlateWatchlist(models.Model):
     """Plates of interest — a match raises a critical alarm."""
 
+    objects = PlateWatchlistQuerySet.as_manager()
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="plate_watchlist"
     )
     plate = models.CharField(max_length=32, db_index=True)
     reason = models.CharField(max_length=255, blank=True, default="")
     active = models.BooleanField(default=True)
+    demo = models.BooleanField(default=False)
 
     class Meta:
         unique_together = ("organization", "plate")

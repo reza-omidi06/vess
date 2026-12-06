@@ -1,6 +1,7 @@
 /** Download a protected URL (JWT header) as a file via blob. */
-export async function authedDownload(url: string, filename: string, token: string | null) {
+export async function authedDownload(url: string, filename: string, token: string | null, method = "GET") {
   const res = await fetch(url, {
+    method,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!res.ok) throw new Error(`download failed: ${res.status}`);

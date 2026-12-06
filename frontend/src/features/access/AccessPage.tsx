@@ -35,6 +35,7 @@ import {
   useUnlockDoorMutation,
 } from "../../api/endpointsPhase2";
 import { formatDateTime } from "../../utils/format";
+import AttendanceTab from "./AttendanceTab";
 
 const stateColor: Record<string, "success" | "error" | "warning" | "default"> = {
   unlocked: "success",
@@ -51,14 +52,16 @@ export default function AccessPage() {
       <Typography variant="h4" sx={{ mb: 2 }}>
         {t("access.title")}
       </Typography>
-      <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ mb: 2 }}>
+      <Tabs value={tab} onChange={(_e, v) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ mb: 2 }}>
+        <Tab label={t("attendance.title")} />
         <Tab label={t("access.doors")} />
         <Tab label={t("access.cardholders")} />
         <Tab label={t("access.events")} />
       </Tabs>
-      {tab === 0 && <DoorsTab />}
-      {tab === 1 && <CardholdersTab />}
-      {tab === 2 && <AccessEventsTab />}
+      {tab === 0 && <AttendanceTab />}
+      {tab === 1 && <DoorsTab />}
+      {tab === 2 && <CardholdersTab />}
+      {tab === 3 && <AccessEventsTab />}
     </Box>
   );
 }

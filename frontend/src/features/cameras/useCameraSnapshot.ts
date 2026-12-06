@@ -9,6 +9,10 @@ export function useCameraSnapshot(cameraId: number | null, revision = 0) {
     if (cameraId === null) return;
     const controller = new AbortController();
     let objectUrl: string | null = null;
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setSnapshot({ cameraId, revision, url: null });
+    }, 20000);
     fetch("/api/cameras/" + cameraId + "/snapshot/", {
       headers: token ? { Authorization: "Bearer " + token } : {},
       signal: controller.signal,
@@ -24,8 +28,10 @@ export function useCameraSnapshot(cameraId: number | null, revision = 0) {
       })
       .catch(() => {
         if (!controller.signal.aborted) setSnapshot({ cameraId, revision, url: null });
-      });
+      })
+      .finally(() => window.clearTimeout(timeout));
     return () => {
+      window.clearTimeout(timeout);
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };

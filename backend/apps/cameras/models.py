@@ -51,6 +51,7 @@ class Camera(models.Model):
     # ONVIF (discovery / PTZ)
     onvif_host = models.CharField(max_length=255, blank=True, default="")
     onvif_port = models.PositiveIntegerField(default=80)
+    onvif_service = models.URLField(max_length=500, blank=True, default="")
     onvif_enabled = models.BooleanField(default=False)
 
     manufacturer = models.CharField(max_length=120, blank=True, default="")
@@ -86,6 +87,10 @@ class Camera(models.Model):
     @property
     def recording_active(self):
         return self.is_recording and self.status == CameraStatus.ONLINE
+
+    @property
+    def rtsp_transport(self):
+        return next((profile.rtsp_transport for profile in self.stream_profiles.all() if profile.kind == "main"), "tcp")
 
 
 class StreamProfile(models.Model):

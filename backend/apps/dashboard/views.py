@@ -30,7 +30,7 @@ def _org_qs(request, model, org_path="organization"):
 def summary(request):
     """KPI tiles for the dashboard."""
     cams = _org_qs(request, Camera)
-    events = _org_qs(request, Event)
+    events = _org_qs(request, Event).active()
     recs = Recording.objects.filter(camera__in=Camera.objects.operational())
     if not request.user.is_superuser:
         recs = recs.filter(camera__organization=request.user.organization)
@@ -69,7 +69,7 @@ def summary(request):
 @permission_classes([IsAuthenticated])
 def events_timeseries(request):
     """Event counts per hour for the last 24h (for the dashboard chart)."""
-    events = _org_qs(request, Event)
+    events = _org_qs(request, Event).active()
     since = timezone.now() - timedelta(hours=24)
     buckets = {}
     for ev in events.filter(ts__gte=since).values_list("ts", "type"):

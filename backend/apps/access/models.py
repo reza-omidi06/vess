@@ -144,3 +144,46 @@ class AccessEvent(models.Model):
 
     def __str__(self):
         return f"{self.door} — {self.get_decision_display()}"
+
+
+class AttendanceDevice(models.Model):
+    class Direction(models.TextChoices):
+        IN = "in", _("ورود")
+        OUT = "out", _("خروج")
+        BOTH = "both", _("ورود و خروج")
+
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="attendance_devices")
+    name = models.CharField(max_length=120)
+    ip_address = models.GenericIPAddressField(unpack_ipv4=True)
+    direction = models.CharField(max_length=4, choices=Direction.choices, default=Direction.BOTH)
+    enabled = models.BooleanField(default=True)
+    api_endpoint = models.CharField(max_length=500, blank=True, default="")
+    api_token_encrypted = models.TextField(blank=True, default="", editable=False)
+
+    class Meta:
+        ordering = ("name", "id")
+        constraints = [models.UniqueConstraint(
+            fields=["organization", "ip_address"], name="access_unique_attendance_device_ip",
+        )]
+
+    def __str__(self):
+        return self.name
+
+
+class AttendanceLog(models.Model):
+    class Direction(models.TextChoices):
+        IN = "in", _("ورود")
+        OUT = "out", _("خروج")
+
+    device = models.ForeignKey(AttendanceDevice, on_delete=models.CASCADE, related_name="attendance_logs")
+    person_code = models.CharField(max_length=64)
+    person_name = models.CharField(max_length=160, blank=True, default="")
+    direction = models.CharField(max_length=3, choices=Direction.choices)
+    occurred_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ("-occurred_at", "-id")
+        indexes = [models.Index(fields=["device", "-occurred_at"], name="access_attend_device_time")]
+        constraints = [models.UniqueConstraint(
+            fields=["device", "occurred_at", "direction", "person_code"], name="access_unique_attendance_log",
+        )]

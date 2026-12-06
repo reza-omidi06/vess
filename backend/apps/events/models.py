@@ -20,6 +20,7 @@ class EventType(models.TextChoices):
     SMOKE = "smoke", _("دود")
     TRIPWIRE = "tripwire", _("عبور از خط")
     OFFLINE = "offline", _("قطع ارتباط")
+    OBJECT_CHANGE = "object_change", _("جابه‌جایی یا برداشتن شیء")
     TAMPER = "tamper", _("دستکاری")
     MANUAL = "manual", _("دستی")
 
@@ -37,8 +38,16 @@ class EventQuerySet(models.QuerySet):
 
         return self if settings.VMS_DEMO_MODE else self.exclude(camera__in=Camera.objects.demo())
 
+    def active(self):
+        return self.filter(archive_batch__isnull=True)
+
 
 class Event(models.Model):
+    class ClipStatus(models.TextChoices):
+        PENDING = "pending", _("در حال ضبط")
+        READY = "ready", _("آماده")
+        FAILED = "failed", _("ناموفق")
+
     objects = EventQuerySet.as_manager()
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="events"
@@ -46,12 +55,18 @@ class Event(models.Model):
     camera = models.ForeignKey(
         Camera, on_delete=models.CASCADE, related_name="events", null=True, blank=True
     )
-    type = models.CharField(max_length=12, choices=EventType.choices)
+    type = models.CharField(max_length=16, choices=EventType.choices)
     severity = models.CharField(
         max_length=10, choices=Severity.choices, default=Severity.INFO
     )
     details = models.JSONField(default=dict, blank=True)
     snapshot = models.ImageField(upload_to="events/", null=True, blank=True)
+    clip_status = models.CharField(max_length=8, choices=ClipStatus.choices, blank=True, default="")
+    clip_folder = models.CharField(max_length=215, blank=True, default="")
+    sms_rule = models.ForeignKey(
+        "analytics.AnalyticsRule", on_delete=models.SET_NULL, null=True, blank=True, editable=False,
+        related_name="+",
+    )
     ts = models.DateTimeField(auto_now_add=True, db_index=True)
 
     # Alarm lifecycle
@@ -61,6 +76,7 @@ class Event(models.Model):
     )
     ack_at = models.DateTimeField(null=True, blank=True)
     cleared = models.BooleanField(default=False)
+    archive_batch = models.UUIDField(null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = _("رویداد")
@@ -96,7 +112,7 @@ class AutomationRule(models.Model):
     name = models.CharField(_("نام قانون"), max_length=120)
     enabled = models.BooleanField(default=True)
     # Trigger filters — blank/null means "any".
-    event_type = models.CharField(max_length=12, blank=True, default="")
+    event_type = models.CharField(max_length=16, blank=True, default="")
     min_severity = models.CharField(
         max_length=10, choices=Severity.choices, default=Severity.INFO
     )

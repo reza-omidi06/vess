@@ -10,6 +10,7 @@ from requests.auth import HTTPDigestAuth
 from apps.mediactl.client import build_source_url
 
 from . import onvif
+from .identity import camera_brand
 
 
 def _read_isapi(url, path, username, password):
@@ -65,10 +66,10 @@ def detect(camera, channels, *, refresh=False):
         })
     ]
     nvr = matching[0] if len(matching) == 1 else None
-    detected = {"device_protocol": camera.device_protocol or "ONVIF"}
+    detected = {"device_protocol": camera.device_protocol}
     lost_match = channels is not None and nvr is None and camera.nvr_channel is not None
     if lost_match:
-        detected.update(nvr_channel=None, device_protocol="ONVIF")
+        detected.update(nvr_channel=None, device_protocol="ONVIF" if camera.onvif_enabled else "")
     if nvr is not None:
         if (channel := nvr.findtext("id", "").strip()).isdigit():
             detected["nvr_channel"] = int(channel)
@@ -80,13 +81,15 @@ def detect(camera, channels, *, refresh=False):
             detected["model"] = model[:120]
     if source.hostname == recorder_host and not camera.onvif_host:
         # A recorder's identity is not the identity of its attached cameras.
-        return detected
+        return _brand_fields(detected, camera)
 
     host = camera.onvif_host or source.hostname
     if not host or (camera.manufacturer and camera.model and not (refresh or lost_match)):
-        return detected
-    username = camera.username or unquote(source.username or "")
-    password = camera.password or unquote(source.password or "")
+        return _brand_fields(detected, camera)
+    username, password = camera.username, camera.password
+    if host.lower().strip("[]") == source.hostname:
+        username = username or unquote(source.username or "")
+        password = password or unquote(source.password or "")
     info = {}
     if channel_match and not camera.onvif_host:
         address = f"[{host}]" if ":" in host else host
@@ -94,14 +97,23 @@ def detect(camera, channels, *, refresh=False):
             f"http://{address}:{camera.onvif_port}", "/ISAPI/System/deviceInfo", username, password,
         )
         if device is not None and device.tag == "DeviceInfo":
-            info = {"manufacturer": "Hikvision", "model": device.findtext("model", "")}
+            info = {"manufacturer": device.findtext("manufacturer") or "Hikvision",
+                    "model": device.findtext("model", "")}
             if nvr is None:
                 detected["device_protocol"] = "HIKVISION"
     if not info:
-        info = onvif.get_device_info(host, camera.onvif_port, username, password)
-        if info and nvr is None and (info.get("manufacturer") or "").lower().startswith("hikvision"):
-            detected["device_protocol"] = "HIKVISION"
+        info = onvif.get_device_info(host, camera.onvif_port, username, password, camera.onvif_service)
+        if info and nvr is None:
+            detected["device_protocol"] = "ONVIF"
     for field in ("manufacturer", "model"):
         if value := (info.get(field) or "").strip():
             detected[field] = value[:120]
+    return _brand_fields(detected, camera)
+
+
+def _brand_fields(detected, camera):
+    reported_brand = detected.get("manufacturer", camera.manufacturer)
+    brand = camera_brand(reported_brand, detected.get("model", camera.model))
+    if brand and ("manufacturer" in detected or brand != camera.manufacturer):
+        detected["manufacturer"] = brand[:120]
     return detected

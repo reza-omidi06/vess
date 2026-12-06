@@ -1,55 +1,38 @@
 import { useState } from "react";
 import {
+  Alert,
   Box,
   Button,
   Card,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Grid,
-  IconButton,
   MenuItem,
   Stack,
-  Switch,
   Tab,
   Tabs,
   TextField,
-  Tooltip,
   Typography,
 } from "@mui/material";
 import { DataGrid, GridColDef } from "@mui/x-data-grid";
-import AddIcon from "@mui/icons-material/Add";
-import DeleteIcon from "@mui/icons-material/Delete";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 import {
-  useAnalyticsRulesQuery,
-  useCreateAnalyticsRuleMutation,
   useCreateWatchlistItemMutation,
-  useDeleteAnalyticsRuleMutation,
   useDeleteWatchlistItemMutation,
   useMotionHeatmapQuery,
   useObjectDetectionsQuery,
   usePlateReadsQuery,
   usePlateWatchlistQuery,
-  useRunRuleNowMutation,
-  useUpdateAnalyticsRuleMutation,
 } from "../../api/endpointsPhase2";
 import { useCamerasQuery } from "../../api/endpoints";
 import { formatDateTime, toFa } from "../../utils/format";
 import { useCameraSnapshot as useSnapshotUrl } from "../cameras/useCameraSnapshot";
 
-const KIND_COLORS: Record<string, "secondary" | "warning" | "info" | "error" | "default"> = {
-  alpr: "secondary",
-  object: "warning",
-  motion: "info",
-  fire: "error",
-  smoke: "default",
-  tripwire: "error",
-};
+function PlateNumber({ value }: { value: string }) {
+  const display = value.replace(/^(\d{2})(\p{L}+)(\d{3})(\d{2})$/u, "$1 $2 $3 · $4");
+  return <bdi dir="ltr">{display}</bdi>;
+}
 
 export default function AnalyticsPage() {
   const { t } = useTranslation();
@@ -59,143 +42,24 @@ export default function AnalyticsPage() {
       <Typography variant="h4" sx={{ mb: 2 }}>
         {t("analytics.title")}
       </Typography>
+      <Button component={Link} to="/rules" variant="outlined" sx={{ mb: 2 }}>{t("rules.title")}</Button>
       <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ mb: 2 }}>
-        <Tab label={t("analytics.rules")} />
         <Tab label={t("analytics.heatmap")} />
         <Tab label={t("analytics.plateReads")} />
         <Tab label={t("analytics.objects")} />
         <Tab label={t("analytics.watchlist")} />
       </Tabs>
-      {tab === 0 && <RulesTab />}
-      {tab === 1 && <HeatmapTab />}
-      {tab === 2 && <PlateReadsTab />}
-      {tab === 3 && <ObjectsTab />}
-      {tab === 4 && <WatchlistTab />}
-    </Box>
-  );
-}
-
-function RulesTab() {
-  const { t } = useTranslation();
-  const { data: rules } = useAnalyticsRulesQuery();
-  const { data: cameras } = useCamerasQuery();
-  const [createRule] = useCreateAnalyticsRuleMutation();
-  const [updateRule] = useUpdateAnalyticsRuleMutation();
-  const [deleteRule] = useDeleteAnalyticsRuleMutation();
-  const [runNow] = useRunRuleNowMutation();
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<any>({ camera: "", kind: "alpr", interval_seconds: 30, enabled: true });
-  const [line, setLine] = useState<number[][]>([]);
-
-  const save = async () => {
-    const config: Record<string, unknown> = {};
-    if (form.kind === "tripwire") {
-      config.line = line;
-      config.sensitivity = 6.0;
-    }
-    await createRule({ ...form, camera: Number(form.camera), config });
-    setOpen(false);
-    setLine([]);
-  };
-
-  return (
-    <Box>
-      <Stack direction="row" sx={{ mb: 1 }}>
-        <Box sx={{ flexGrow: 1 }} />
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
-          {t("analytics.addRule")}
-        </Button>
-      </Stack>
-      <Grid container spacing={2}>
-        {(rules || []).map((r) => (
-          <Grid item xs={12} md={6} lg={4} key={r.id}>
-            <Card sx={{ border: "1px solid #2b3a4f", p: 2 }}>
-              <Stack direction="row" alignItems="center" spacing={1}>
-                <Chip
-                  size="small"
-                  color={KIND_COLORS[r.kind] || "info"}
-                  label={t(`analytics.kind.${r.kind}`)}
-                />
-                <Typography sx={{ flexGrow: 1 }}>{r.camera_name}</Typography>
-                <Switch
-                  checked={r.enabled}
-                  onChange={(e) => updateRule({ id: r.id, body: { enabled: e.target.checked } })}
-                />
-              </Stack>
-              <Typography variant="caption" color="text.secondary">
-                {t("analytics.interval")}: {toFa(r.interval_seconds)}s
-              </Typography>
-              <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-                <Button size="small" startIcon={<PlayArrowIcon />} onClick={() => runNow(r.id)}>
-                  {t("analytics.runNow")}
-                </Button>
-                <Box sx={{ flexGrow: 1 }} />
-                <IconButton size="small" color="error" onClick={() => deleteRule(r.id)}>
-                  <DeleteIcon fontSize="small" />
-                </IconButton>
-              </Stack>
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
-
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{t("analytics.addRule")}</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <TextField
-              select
-              label={t("playback.camera")}
-              value={form.camera}
-              onChange={(e) => setForm({ ...form, camera: e.target.value })}
-            >
-              {(cameras || []).map((c) => (
-                <MenuItem key={c.id} value={c.id}>
-                  {c.name}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              label={t("analytics.ruleType")}
-              value={form.kind}
-              onChange={(e) => setForm({ ...form, kind: e.target.value })}
-            >
-              {["alpr", "object", "motion", "fire", "smoke", "tripwire"].map((k) => (
-                <MenuItem key={k} value={k}>
-                  {t(`analytics.kind.${k}`)}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              type="number"
-              label={t("analytics.interval")}
-              value={form.interval_seconds}
-              onChange={(e) => setForm({ ...form, interval_seconds: Number(e.target.value) })}
-            />
-            {form.kind === "tripwire" && (
-              <LineEditor cameraId={form.camera ? Number(form.camera) : null} line={line} onChange={setLine} />
-            )}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
-          <Button
-            variant="contained"
-            onClick={save}
-            disabled={!form.camera || (form.kind === "tripwire" && line.length !== 2)}
-          >
-            {t("common.save")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {tab === 0 && <HeatmapTab />}
+      {tab === 1 && <PlateReadsTab />}
+      {tab === 2 && <ObjectsTab />}
+      {tab === 3 && <WatchlistTab />}
     </Box>
   );
 }
 
 function PlateReadsTab() {
-  const { t } = useTranslation();
-  const { data } = usePlateReadsQuery();
+  const { t, i18n } = useTranslation();
+  const { data, isFetching, isError } = usePlateReadsQuery();
   const columns: GridColDef[] = [
     {
       field: "plate",
@@ -203,7 +67,7 @@ function PlateReadsTab() {
       width: 160,
       renderCell: (p) => (
         <Chip
-          label={p.value}
+          label={<PlateNumber value={String(p.value)} />}
           color={p.row.watchlist_hit ? "error" : "default"}
           sx={{ fontFamily: "monospace", fontWeight: 700 }}
         />
@@ -214,9 +78,10 @@ function PlateReadsTab() {
       field: "confidence",
       headerName: t("analytics.confidence"),
       width: 120,
-      valueFormatter: (v: number) => `${toFa(Math.round((v || 0) * 100))}٪`,
+      valueFormatter: (v: number) => new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 1 }).format(v / 100),
     },
-    { field: "country", headerName: t("analytics.country"), width: 100 },
+    { field: "country", headerName: t("analytics.country"), width: 100,
+      valueFormatter: (v: string) => v?.toLowerCase() === "ir" ? t("analytics.iran") : v },
     {
       field: "ts",
       headerName: t("events.time"),
@@ -225,23 +90,26 @@ function PlateReadsTab() {
     },
   ];
   return (
-    <Card sx={{ border: "1px solid #2b3a4f" }}>
-      <DataGrid autoHeight rows={data || []} columns={columns} sx={{ border: 0 }} />
+    <Card variant="outlined">
+      {isError && <Alert severity="error">{t("analytics.loadError")}</Alert>}
+      <DataGrid autoHeight rows={data || []} columns={columns} loading={isFetching}
+        localeText={{ noRowsLabel: t("analytics.noData") }} sx={{ border: 0 }} />
     </Card>
   );
 }
 
 function ObjectsTab() {
-  const { t } = useTranslation();
-  const { data } = useObjectDetectionsQuery();
+  const { t, i18n } = useTranslation();
+  const { data, isFetching, isError } = useObjectDetectionsQuery();
   const columns: GridColDef[] = [
-    { field: "label", headerName: t("analytics.label"), width: 160 },
+    { field: "label", headerName: t("analytics.label"), width: 160,
+      valueFormatter: (v: string) => t(`analytics.objectLabels.${v}`, { defaultValue: v }) },
     { field: "camera_name", headerName: t("playback.camera"), flex: 1 },
     {
       field: "confidence",
       headerName: t("analytics.confidence"),
       width: 120,
-      valueFormatter: (v: number) => `${toFa(Math.round((v || 0) * 100))}٪`,
+      valueFormatter: (v: number) => new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 1 }).format(v / 100),
     },
     {
       field: "ts",
@@ -251,17 +119,19 @@ function ObjectsTab() {
     },
   ];
   return (
-    <Card sx={{ border: "1px solid #2b3a4f" }}>
-      <DataGrid autoHeight rows={data || []} columns={columns} sx={{ border: 0 }} />
+    <Card variant="outlined">
+      {isError && <Alert severity="error">{t("analytics.loadError")}</Alert>}
+      <DataGrid autoHeight rows={data || []} columns={columns} loading={isFetching}
+        localeText={{ noRowsLabel: t("analytics.noData") }} sx={{ border: 0 }} />
     </Card>
   );
 }
 
 function WatchlistTab() {
   const { t } = useTranslation();
-  const { data } = usePlateWatchlistQuery();
-  const [create] = useCreateWatchlistItemMutation();
-  const [remove] = useDeleteWatchlistItemMutation();
+  const { data, isFetching, isError } = usePlateWatchlistQuery();
+  const [create, createState] = useCreateWatchlistItemMutation();
+  const [remove, removeState] = useDeleteWatchlistItemMutation();
   const [plate, setPlate] = useState("");
   const [reason, setReason] = useState("");
 
@@ -272,6 +142,8 @@ function WatchlistTab() {
           size="small"
           label={t("analytics.plate")}
           value={plate}
+          inputProps={{ dir: "ltr" }}
+          placeholder="۱۲ ب ۳۴۵ ۶۷"
           onChange={(e) => setPlate(e.target.value)}
         />
         <TextField
@@ -282,22 +154,28 @@ function WatchlistTab() {
         />
         <Button
           variant="contained"
-          disabled={!plate}
-          onClick={() => {
-            create({ plate, reason, active: true });
-            setPlate("");
-            setReason("");
+          disabled={!plate.trim() || createState.isLoading}
+          onClick={async () => {
+            const result = await create({ plate, reason, active: true });
+            if ("data" in result) {
+              setPlate("");
+              setReason("");
+            }
           }}
         >
           {t("common.save")}
         </Button>
       </Stack>
+      {isError && <Alert severity="error">{t("analytics.loadError")}</Alert>}
+      {createState.isError && <Alert severity="error">{t("analytics.watchlistSaveError")}</Alert>}
+      {removeState.isError && <Alert severity="error">{t("analytics.watchlistRemoveError")}</Alert>}
+      {!isFetching && data?.length === 0 && <Typography color="text.secondary">{t("analytics.watchlistEmpty")}</Typography>}
       <Grid container spacing={1}>
         {(data || []).map((w) => (
           <Grid item key={w.id}>
             <Chip
               color="error"
-              label={`${w.plate} — ${w.reason}`}
+              label={<><PlateNumber value={w.plate} /> {w.reason && <>· <bdi>{w.reason}</bdi></>}</>}
               onDelete={() => remove(w.id)}
               sx={{ fontFamily: "monospace" }}
             />
@@ -308,94 +186,6 @@ function WatchlistTab() {
   );
 }
 
-/**
- * Tripwire line editor: shows a live snapshot of the camera; two clicks set
- * the virtual line's endpoints (stored normalized 0..1).
- */
-function LineEditor({
-  cameraId,
-  line,
-  onChange,
-}: {
-  cameraId: number | null;
-  line: number[][];
-  onChange: (l: number[][]) => void;
-}) {
-  const { t } = useTranslation();
-  const snapshot = useSnapshotUrl(cameraId);
-
-  const click = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
-    if (line.length >= 2) onChange([[x, y]]);
-    else onChange([...line, [x, y]]);
-  };
-
-  if (!cameraId)
-    return (
-      <Typography variant="caption" color="text.secondary">
-        {t("analytics.pickCameraFirst")}
-      </Typography>
-    );
-
-  return (
-    <Box>
-      <Stack direction="row" alignItems="center" sx={{ mb: 0.5 }}>
-        <Typography variant="subtitle2">{t("analytics.drawLine")}</Typography>
-        <Box sx={{ flexGrow: 1 }} />
-        <Button size="small" onClick={() => onChange([])}>
-          {t("analytics.clearLine")}
-        </Button>
-      </Stack>
-      <Box
-        onClick={click}
-        sx={{
-          position: "relative",
-          borderRadius: 2,
-          overflow: "hidden",
-          border: "1px solid #33415a",
-          cursor: "crosshair",
-          aspectRatio: "16/9",
-          bgcolor: "#05070a",
-        }}
-      >
-        {snapshot && (
-          <img
-            src={snapshot}
-            alt=""
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
-          />
-        )}
-        <svg
-          viewBox="0 0 100 56.25"
-          preserveAspectRatio="none"
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
-        >
-          {line.length === 2 && (
-            <line
-              x1={line[0][0] * 100}
-              y1={line[0][1] * 56.25}
-              x2={line[1][0] * 100}
-              y2={line[1][1] * 56.25}
-              stroke="#ff5a5f"
-              strokeWidth="1.2"
-              strokeDasharray="3 1.5"
-            />
-          )}
-          {line.map((p, i) => (
-            <circle key={i} cx={p[0] * 100} cy={p[1] * 56.25} r="1.6" fill="#ff5a5f" />
-          ))}
-        </svg>
-      </Box>
-      <Typography variant="caption" color="text.secondary">
-        {line.length === 2 ? t("analytics.lineSet") : t("analytics.lineHint")}
-      </Typography>
-    </Box>
-  );
-}
-
-/** Motion heatmap: snapshot background + red intensity grid overlay. */
 function HeatmapTab() {
   const { t } = useTranslation();
   const { data: cameras } = useCamerasQuery();

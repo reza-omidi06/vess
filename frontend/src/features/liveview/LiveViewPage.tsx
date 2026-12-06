@@ -134,7 +134,7 @@ export default function LiveViewPage() {
     if (!active) return;
     setActionError(false);
     try {
-      await authedDownload("/api/cameras/" + active.id + "/snapshot/", active.name + ".jpg", token);
+      await authedDownload("/api/cameras/" + active.id + "/snapshot/", active.name + ".jpg", token, "POST");
     } catch {
       setActionError(true);
     }

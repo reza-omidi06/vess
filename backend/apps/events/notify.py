@@ -25,6 +25,15 @@ def _conf():
     return getattr(settings, "NOTIFY", {}) or {}
 
 
+def sms_available():
+    conf = _conf()
+    if conf.get("PROVIDER") == "kavenegar":
+        return bool(conf.get("KAVENEGAR_API_KEY"))
+    if conf.get("PROVIDER") == "twilio":
+        return all(conf.get(key) for key in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM"))
+    return False
+
+
 def send_sms(phone, message):
     conf = _conf()
     provider = conf.get("PROVIDER", "console")
@@ -52,10 +61,10 @@ def send_sms(phone, message):
         else:  # console
             logger.warning("[SMS→%s] %s", phone, message)
             ok = True
-        logger.info("send_sms provider=%s to=%s ok=%s", provider, phone, ok)
+        logger.info("send_sms provider=%s ok=%s", provider, ok)
         return ok
-    except Exception as exc:
-        logger.error("send_sms failed (%s): %s", provider, exc)
+    except (requests.RequestException, KeyError) as exc:
+        logger.error("send_sms failed (%s): %s", provider, type(exc).__name__)
         return False
 
 

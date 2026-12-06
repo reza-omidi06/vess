@@ -33,6 +33,7 @@ export const endpoints = api.injectEndpoints({
     }),
     eventsTimeseries: build.query<{ hour: string; count: number }[], void>({
       query: () => "/dashboard/events-timeseries",
+      providesTags: ["Summary"],
     }),
 
     // ---- Cameras ----
@@ -129,15 +130,25 @@ export const endpoints = api.injectEndpoints({
     }),
     acknowledgeEvent: build.mutation<VmsEvent, number>({
       query: (id) => ({ url: `/events/${id}/acknowledge/`, method: "POST" }),
-      invalidatesTags: ["Event"],
+      invalidatesTags: ["Event", "Summary"],
     }),
     clearEvent: build.mutation<VmsEvent, number>({
       query: (id) => ({ url: `/events/${id}/clear/`, method: "POST" }),
-      invalidatesTags: ["Event"],
+      invalidatesTags: ["Event", "Summary"],
     }),
     acknowledgeAll: build.mutation<{ acknowledged: number }, void>({
       query: () => ({ url: "/events/acknowledge_all/", method: "POST" }),
-      invalidatesTags: ["Event"],
+      invalidatesTags: ["Event", "Summary"],
+    }),
+    clearAllEvents: build.mutation<{ archived: number; archive_batch: string | null }, void>({
+      query: () => ({ url: "/events/clear-all/", method: "POST" }),
+      invalidatesTags: (result) => (result ? ["Event", "Summary"] : []),
+    }),
+    restoreEventArchive: build.mutation<{ restored: number }, string>({
+      query: (archiveBatch) => ({
+        url: "/events/restore-archive/", method: "POST", body: { archive_batch: archiveBatch },
+      }),
+      invalidatesTags: (result) => (result ? ["Event", "Summary"] : []),
     }),
 
     // ---- Users & Roles ----
@@ -205,6 +216,8 @@ export const {
   useAcknowledgeEventMutation,
   useClearEventMutation,
   useAcknowledgeAllMutation,
+  useClearAllEventsMutation,
+  useRestoreEventArchiveMutation,
   useUsersQuery,
   useCreateUserMutation,
   useUpdateUserMutation,

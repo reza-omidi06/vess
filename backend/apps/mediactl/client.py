@@ -10,10 +10,11 @@ Docs: MediaMTX exposes /v3/config/paths/{add,patch,delete}/<name> and
 /v3/paths/get/<name> for runtime status.
 """
 import logging
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import requests
 from django.conf import settings
+from django.core.exceptions import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +36,16 @@ def build_source_url(camera):
     Build the upstream RTSP URL MediaMTX should pull from.
     Prefers an explicit rtsp_url, else assembles from parts + credentials.
     """
-    if camera.rtsp_url:
-        return camera.rtsp_url
     auth = ""
     if camera.username:
         auth = f"{quote(camera.username, safe='')}:{quote(camera.password, safe='')}@"
-    return f"rtsp://{auth}{camera.host}:{camera.port}{camera.path}"
+    if camera.rtsp_url:
+        parsed = urlsplit(camera.rtsp_url)
+        if auth and parsed.username is None and parsed.hostname == camera.host.lower().strip("[]"):
+            return urlunsplit(parsed._replace(netloc=auth + parsed.netloc))
+        return camera.rtsp_url
+    host = f"[{camera.host}]" if ":" in camera.host and not camera.host.startswith("[") else camera.host
+    return f"rtsp://{auth}{host}:{camera.port}{camera.path}"
 
 
 def sync_camera_path(camera, record=False, segment_seconds=60, *, create_only=False):
@@ -56,19 +61,22 @@ def sync_camera_path(camera, record=False, segment_seconds=60, *, create_only=Fa
         # (MediaMTX's recorder is not a "reader" that triggers on-demand);
         # without recording, pull on demand to save camera bandwidth.
         "sourceOnDemand": not record,
-        "rtspTransport": next(
-            (profile.rtsp_transport for profile in camera.stream_profiles.all() if profile.kind == "main"),
-            "tcp",
-        ) or "tcp",
+        "rtspTransport": "automatic" if camera.rtsp_transport == "auto" else camera.rtsp_transport or "tcp",
     }
     if record:
+        from apps.recordings.storage import camera_recording_directory
+
+        try:
+            root = camera_recording_directory(camera).as_posix()
+        except (OSError, ValidationError):
+            logger.warning("Recording folder unavailable for %s", name)
+            return False
         payload.update(
             {
                 "record": True,
-                # MediaMTX requires the %path variable in recordPath; it expands
-                # to the path name (e.g. cam_1), matching what the recordings
-                # indexer scans for under /recordings/.
-                "recordPath": f"{settings.RECORDINGS_DIR}/%path/%Y-%m-%d_%H-%M-%S-%f",
+                # MediaMTX requires %path. In the filename it identifies the
+                # camera even when the directory is named for its NVR channel.
+                "recordPath": f"{root}/%path_%Y-%m-%d_%H-%M-%S-%f",
                 "recordFormat": "fmp4",
                 "recordSegmentDuration": f"{segment_seconds}s",
             }

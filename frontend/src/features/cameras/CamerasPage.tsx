@@ -85,7 +85,7 @@ export default function CamerasPage() {
     },
     {
       field: "device_protocol", headerName: t("cameras.protocol"), width: 115,
-      valueFormatter: (protocol: string) => protocol || "ONVIF",
+      valueGetter: (protocol: string, camera) => protocol || (camera.onvif_enabled ? "ONVIF" : camera.protocol?.toUpperCase()) || "—",
     },
     {
       field: "is_recording",

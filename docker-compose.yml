@@ -58,6 +58,8 @@ services:
     build: ./backend
     command: ["celery", "-A", "config", "worker", "-l", "info"]
     env_file: .env
+    environment:
+      LIVE_ANALYTICS_ENABLED: "true"
     restart: unless-stopped
     volumes:
       - ./backend:/app
@@ -78,6 +80,19 @@ services:
     depends_on:
       - backend
       - redis
+
+  live-analytics:
+    build: ./backend
+    command: ["python", "-u", "manage.py", "run_live_analytics"]
+    env_file: .env
+    restart: unless-stopped
+    volumes:
+      - ./backend:/app
+      - recordings:/recordings
+    depends_on:
+      - backend
+      - redis
+      - mediamtx
 
   # Synthetic camera: publishes a looping test stream with hard scene cuts to
   # MediaMTX so live view, recording and motion detection work with no hardware.

@@ -17,6 +17,7 @@ class EventSerializer(serializers.ModelSerializer):
             "severity",
             "details",
             "snapshot",
+            "clip_status",
             "ts",
             "acknowledged",
             "ack_by",
@@ -24,7 +25,17 @@ class EventSerializer(serializers.ModelSerializer):
             "ack_at",
             "cleared",
         ]
-        read_only_fields = ["ts", "ack_by", "ack_at"]
+        read_only_fields = ["ts", "ack_by", "ack_at", "clip_status"]
+
+    def update(self, instance, validated_data):
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        instance.save(update_fields=validated_data.keys())
+        return instance
+
+
+class RestoreEventArchiveSerializer(serializers.Serializer):
+    archive_batch = serializers.UUIDField()
 
 
 class AutomationRuleSerializer(serializers.ModelSerializer):

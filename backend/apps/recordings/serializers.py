@@ -1,6 +1,44 @@
+from pathlib import Path
+
+from django.core.exceptions import ValidationError
 from rest_framework import serializers
 
-from .models import ExportJob, Recording, RecordingSchedule
+from .models import ExportJob, Recording, RecordingSchedule, StorageSettings
+from .storage import register_recording_volume, validate_rule_folder
+
+
+class StorageSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StorageSettings
+        fields = ["export_folder", "snapshot_folder", "rule_folder", "recording_folder"]
+
+    def validate_export_folder(self, value):
+        return self._validate_folder(value)
+
+    def validate_snapshot_folder(self, value):
+        return self._validate_folder(value)
+
+    def validate_rule_folder(self, value):
+        return self._validate_folder(value)
+
+    def validate_recording_folder(self, value):
+        try:
+            return validate_rule_folder(value, organization_id=self.instance.organization_id)
+        except ValidationError as exc:
+            if not self.context.get("allow_external_root") or not Path(value).is_absolute():
+                raise serializers.ValidationError(exc.messages) from exc
+            try:
+                alias, path = register_recording_volume(self.instance.organization_id, value)
+            except ValidationError as error:
+                raise serializers.ValidationError(error.messages) from error
+            self.recording_volume = {alias: path}
+            return f"@{alias}"
+
+    def _validate_folder(self, value):
+        try:
+            return validate_rule_folder(value, organization_id=self.instance.organization_id)
+        except ValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
 
 
 class RecordingScheduleSerializer(serializers.ModelSerializer):
@@ -55,6 +93,14 @@ class RecordingSerializer(serializers.ModelSerializer):
 
 class ExportJobSerializer(serializers.ModelSerializer):
     camera_name = serializers.CharField(source="camera.name", read_only=True)
+
+    def validate_camera(self, camera):
+        user = self.context["request"].user
+        if not user.is_superuser and camera.organization_id != user.organization_id:
+            raise serializers.ValidationError("دوربین خارج از سازمان شماست.")
+        if self.instance and camera.pk != self.instance.camera_id:
+            raise serializers.ValidationError("دوربین خروجی قابل تغییر نیست.")
+        return camera
 
     class Meta:
         model = ExportJob

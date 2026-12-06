@@ -12,6 +12,18 @@ from django.utils.translation import gettext_lazy as _
 from apps.cameras.models import Camera
 
 
+class StorageSettings(models.Model):
+    organization = models.OneToOneField(
+        "accounts.Organization", on_delete=models.CASCADE, related_name="storage_settings",
+    )
+    export_folder = models.CharField(max_length=180, default="exports")
+    snapshot_folder = models.CharField(max_length=180, default="snapshots")
+    rule_folder = models.CharField(max_length=180, blank=True, default="")
+    recording_folder = models.CharField(max_length=180, blank=True, default="")
+    previous_recording_folders = models.JSONField(default=list, blank=True)
+    recording_volumes = models.JSONField(default=dict, blank=True)
+
+
 class RecordingSchedule(models.Model):
     class Mode(models.TextChoices):
         OFF = "off", _("خاموش")

@@ -25,7 +25,7 @@
 - 🗺️ **نقشه‌ها**: بارگذاری پلان و قراردادن نشانگر دوربین/در روی نقشه.
 - 🌐 **فدراسیون چندسروری**: اتصال و همگام‌سازی دوربین‌های سایت‌های دیگر.
 - ⚖️ **مدیریت مدارک**: پرونده‌ها، زنجیرهٔ حفاظت (custody) و بررسی صحت با SHA256.
-> موتورهای تشخیص فعلاً به‌صورت افزونه‌ای (stub) پاسخ نمونه می‌دهند؛ آمادهٔ اتصال به OpenALPR/OpenCV/YOLO.
+> قوانین نرم‌افزاری حرکت، عبور از خط، تغییر شیء و قطع تصویر در «تعریف قوانین» در دسترس‌اند. پلاک‌خوان ایران با مدل محلی ONNX اجرا می‌شود.
 
 ## معماری | Architecture
 ```
@@ -36,8 +36,9 @@ React (Vite+TS, MUI RTL, i18n)  ──REST + WebSocket──▶  Django (DRF + C
         └── قطعات ضبط (mp4/fmp4) روی والیوم مشترک ──▶ ایندکس در Postgres
 ```
 
-اجزای Docker Compose: `postgres`, `redis`, `mediamtx`, `backend` (ASGI/uvicorn),
-`celery-worker`, `celery-beat`, `frontend` (nginx).
+اجزای Docker Compose شامل `postgres`، `redis`، `mediamtx`، `backend` (ASGI/uvicorn)،
+`celery-worker`، `celery-beat`، `live-analytics` و `frontend` (nginx) هستند.
+`live-analytics` حرکت و عبور از خط را روی جریان دوربین با نمونه‌گیری حداکثر ۱۰ فریم در ثانیه بررسی می‌کند.
 
 ## اجرا با Docker | Run with Docker
 ```bash
@@ -81,6 +82,33 @@ persiansecure/
 ├── backend/  (Django: config + apps/{accounts,cameras,recordings,events,dashboard,analytics,mediactl})
 └── frontend/ (React: features/{auth,dashboard,liveview,playback,cameras,events,users})
 ```
+
+## اتصال وب‌سرویس حضور و غیاب
+
+در «کنترل تردد ← حضور و غیاب»، کنار دستگاه «اتصال API» را باز کنید. آدرس وب‌سرویس را در `.env` به‌صورت `ATTENDANCE_API_ALLOWED_ENDPOINTS=default=https://attendance.example.com/api/records` برای نامک سازمان مجاز کنید. چند آدرس را با ویرگول جدا کنید. سپس در تنظیمات دستگاه همین آدرس و در صورت نیاز توکن Bearer را وارد کنید. توکن به HTTPS نیاز دارد و با کلید `DJANGO_SECRET_KEY` رمز می‌شود. پس از ذخیره، «آزمایش اتصال» پاسخ را بررسی می‌کند و «دریافت تردد از API» رکوردهای جدید را ثبت می‌کند.
+
+سرویس دریافت باید به درخواست `GET`، پاسخ `200` و `Content-Type: application/json` بدهد. پاسخ شامل آرایهٔ `records` با حداکثر ۱۰۰۰ رکورد و ۵۱۲ کیلوبایت است.
+
+```json
+{"records":[{"person_code":"0012","occurred_at":"2026-12-05T08:15:00+03:30","direction":"in"}]}
+```
+
+مقدار `direction` برابر `in` یا `out` است و برای دستگاه تک‌جهته می‌تواند حذف شود. `person_name` اختیاری است. رابط تبدیل می‌تواند همین قالب را با `POST /api/attendance-devices/<id>/ingest/` و توکن Bearer حساب دارای مجوز `access.manage` ارسال کند. آدرس کامل ثبت در پنجرهٔ «اتصال API» نمایش داده می‌شود.
+
+برای WinKart، آدرس، شیوهٔ احراز هویت و قالب پاسخ نسخهٔ نصب‌شده را از تأمین‌کننده بگیرید. اگر قالب یا پروتکل متفاوت است، رابط تبدیل می‌تواند پاسخ را به قالب فوق تبدیل کند. [وب‌سرویس WinKart](https://www.elmosanat.com/products/eos-webservice)
+
+## موتور محلی پلاک‌خوان ایران
+
+در محیط پایتون API و Celery، `pip install -r backend/requirements-plate.txt` را اجرا کنید.
+فایل [مدل ONNX پلاک ایران](https://huggingface.co/shahriarhd/iranian-car-plate-recognition-yolov8/blob/c9b650edd82507cc7ca2984971858ff1666b9dcc/iran_lpr_yolov8_640.onnx)
+را در `.runtime/plate-ocr/iran_lpr_yolov8_640.onnx` بگذارید، یا با `PLATE_MODEL_PATH` مسیر کامل فایل را تعیین کنید.
+در اجرای کانتینری مسیر مدل باید برای API و Celery در دسترس باشد.
+مدل دارای مجوز MIT با SHA-256 زیر است.
+
+`548116b7b15a22574fba3598018b9547dd20af95bfb0a622d1843d462a3ba6bd`
+
+قانون «پلاک‌خوانی ایران» روی محدودهٔ رسم‌شده اجرا می‌شود و خوانش کامل پلاک‌های تک‌ردیفه را ثبت می‌کند.
+برای نرخ خوانش قابل اتکا، محدوده باید محل توقف یا عبور خودرو را پوشش دهد و تمام حروف و ارقام پلاک در تصویر خوانا باشند.
 
 ## نقشهٔ راه (فاز بعد) | Roadmap
 تحلیل تصویر (پلاک‌خوان ALPR، تشخیص شیء/چهره)، کنترل تردد (Access Control)، نقشه‌ها،

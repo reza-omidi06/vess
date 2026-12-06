@@ -17,6 +17,7 @@ frontend/dist/
 # Recordings & runtime data
 /data/
 /recordings/
+/Camera/
 # OS / editor
 .DS_Store
 Thumbs.db
@@ -25,6 +26,7 @@ Thumbs.db
 
 # Local Windows dependencies and build state
 /.runtime/
+/.playwright-cli/
 *.tsbuildinfo
 celerybeat-schedule*
 *.sqlite3-journal

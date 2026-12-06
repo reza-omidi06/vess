@@ -34,16 +34,16 @@ import InsightsIcon from "@mui/icons-material/Insights";
 import MeetingRoomIcon from "@mui/icons-material/MeetingRoom";
 import MapIcon from "@mui/icons-material/Map";
 import HubIcon from "@mui/icons-material/Hub";
-import GavelIcon from "@mui/icons-material/Gavel";
+import RuleIcon from "@mui/icons-material/Rule";
+import StorageIcon from "@mui/icons-material/Storage";
 import AssessmentIcon from "@mui/icons-material/Assessment";
-import BoltIcon from "@mui/icons-material/Bolt";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import { hasPerm, logout } from "../features/auth/authSlice";
-import { useDashboardSummaryQuery, useEventsQuery } from "../api/endpoints";
+import { useDashboardSummaryQuery } from "../api/endpoints";
 import { useSetThreatLevelMutation } from "../api/endpointsOps";
 import { useLiveEvents } from "../features/events/useLiveEvents";
 
@@ -61,10 +61,11 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const user = useAppSelector((s) => s.auth.user);
   useLiveEvents(); // app-wide WS subscription
-  const { data: events } = useEventsQuery({ acknowledged: false });
   const { data: summary } = useDashboardSummaryQuery(undefined, { pollingInterval: 30000 });
   const [setThreatLevel] = useSetThreatLevelMutation();
-  const unacked = events?.length ?? 0;
+  const unacked = hasPerm(user, "event.view") ? summary?.unacknowledged ?? 0 : 0;
+  const rulePermission = hasPerm(user, "analytics.manage") ? "analytics.manage"
+    : hasPerm(user, "analytics.view") ? "analytics.view" : "automation.manage";
   const threat = summary?.threat_level || "green";
   const [threatAnchor, setThreatAnchor] = useState<null | HTMLElement>(null);
   const canThreat = hasPerm(user, "threat.manage");
@@ -110,16 +111,21 @@ export default function AppLayout() {
         header: t("navGroups.system"),
         items: [
           { to: "/maps", icon: <MapIcon />, label: t("nav.maps"), perm: "map.view" },
-          { to: "/automation", icon: <BoltIcon />, label: t("nav.automation"), perm: "automation.manage" },
           { to: "/federation", icon: <HubIcon />, label: t("nav.federation"), perm: "federation.manage" },
-          { to: "/evidence", icon: <GavelIcon />, label: t("nav.evidence"), perm: "evidence.view" },
+          { to: "/rules", icon: <RuleIcon />, label: t("nav.rules"), perm: rulePermission },
           { to: "/health", icon: <MonitorHeartIcon />, label: t("nav.health"), perm: "system.view" },
-          { to: "/users", icon: <PeopleIcon />, label: t("nav.users"), perm: "user.manage" },
-          { to: "/roles", icon: <SecurityIcon />, label: t("nav.roles"), perm: "user.manage" },
+        ],
+      },
+      {
+        header: t("nav.settings"),
+        items: [
+          { to: "/settings/users", icon: <PeopleIcon />, label: t("nav.users"), perm: "user.manage" },
+          { to: "/settings/roles", icon: <SecurityIcon />, label: t("nav.roles"), perm: "user.manage" },
+          { to: "/settings/storage", icon: <StorageIcon />, label: t("nav.storage"), perm: "settings.manage" },
         ],
       },
     ],
-    [t, unacked]
+    [t, unacked, rulePermission]
   );
 
   const doLogout = () => {
